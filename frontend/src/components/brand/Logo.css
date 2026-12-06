@@ -1,0 +1,24 @@
+.sd-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  text-decoration: none;
+}
+
+.sd-logo-word {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+/* On light backgrounds */
+.sd-logo--dark .sd-logo-word { color: var(--sd-navy); }
+.sd-logo--dark .sd-logo-word-accent { color: var(--sd-teal); }
+.sd-logo-mark--dark .sd-logo-shield { fill: var(--sd-navy); }
+.sd-logo-mark--dark .sd-logo-check { stroke: var(--sd-teal-light); }
+
+/* On navy backgrounds */
+.sd-logo--light .sd-logo-word { color: var(--sd-white); }
+.sd-logo--light .sd-logo-word-accent { color: var(--sd-teal-light); }
+.sd-logo-mark--light .sd-logo-shield { fill: var(--sd-teal); }
+.sd-logo-mark--light .sd-logo-check { stroke: var(--sd-white); }

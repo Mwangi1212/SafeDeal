@@ -1,0 +1,31 @@
+"""
+URL routing for the SafeDeal monolith.
+
+  /admin/   Django admin (staff / dispute review)
+  /api/     REST API consumed by the React app
+  /*        React single-page app (React Router handles the path)
+"""
+from django.conf import settings
+from django.conf.urls.static import static
+from django.contrib import admin
+from django.urls import include, path, re_path
+
+from .views import spa
+
+api_patterns = [
+    path("", include("apps.accounts.urls")),
+]
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("api/", include(api_patterns)),
+]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+# Catch-all must stay last. It excludes api/, admin/, static/ and media/ so
+# unknown API URLs return a real 404 instead of the SPA's HTML.
+urlpatterns += [
+    re_path(r"^(?!api/|admin/|static/|media/).*$", spa, name="spa"),
+]

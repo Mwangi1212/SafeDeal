@@ -1,0 +1,213 @@
+/*
+ * SafeDeal design system — tokens and base styles.
+ *
+ * Rule: every colour in the app comes from a variable defined here. Components
+ * never hard-code hex values. Bootstrap's own variables are mapped onto the
+ * brand so its utilities (.text-secondary, .border, .btn-primary…) match.
+ */
+:root {
+  /* ---- Brand palette ------------------------------------------------- */
+  --sd-navy: #142B4A;
+  --sd-navy-700: #1D3A60;      /* hover / raised surfaces on navy */
+  --sd-teal: #087F8C;
+  --sd-teal-hover: #066A75;
+  --sd-teal-light: #6CC4CC;    /* teal accents on navy backgrounds */
+  --sd-green: #23966B;
+  --sd-cloud: #F5F8FC;
+  --sd-mint: #E6F4F1;
+  --sd-amber: #E6A23C;
+  --sd-red: #C53030;
+  --sd-text: #243247;
+  --sd-text-muted: #718096;
+  --sd-border: #E2E8F0;
+  --sd-white: #FFFFFF;
+  --sd-on-navy-muted: #A9B8CC; /* secondary text on navy */
+
+  /* ---- Status tints ---------------------------------------------------
+   * Amber and green are too light to use as small text on white
+   * (amber is ~2.2:1 contrast). Badges therefore use a soft tint background
+   * with a darker "strong" text shade that passes WCAG AA (4.5:1).
+   */
+  --sd-teal-soft: #E1F1F3;
+  --sd-teal-strong: #065F69;
+  --sd-green-soft: #E3F3EC;
+  --sd-green-strong: #17694A;
+  --sd-amber-soft: #FCF1DF;
+  --sd-amber-strong: #855407;
+  --sd-red-soft: #FBEAEA;
+  --sd-red-strong: #9B2424;
+  --sd-neutral-soft: #EDF1F6;
+  --sd-neutral-strong: #4A5568;
+
+  /* ---- Shape, depth, spacing ----------------------------------------- */
+  --sd-radius-sm: 8px;
+  --sd-radius: 12px;
+  --sd-radius-lg: 20px;
+  --sd-shadow-sm: 0 1px 2px rgba(20, 43, 74, 0.06);
+  --sd-shadow: 0 6px 20px rgba(20, 43, 74, 0.08);
+  --sd-shadow-lg: 0 18px 48px rgba(20, 43, 74, 0.14);
+  --sd-section-y: clamp(3.5rem, 7vw, 6rem);
+  --sd-navbar-h: 68px;
+
+  /* ---- Typography ---------------------------------------------------- */
+  --sd-font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* ---- Bootstrap mapping --------------------------------------------- */
+  --bs-body-font-family: var(--sd-font);
+  --bs-body-color: var(--sd-text);
+  --bs-body-bg: var(--sd-cloud);
+  --bs-border-color: var(--sd-border);
+  --bs-secondary-color: var(--sd-text-muted);
+  --bs-link-color: var(--sd-teal);
+  --bs-link-color-rgb: 8, 127, 140;
+  --bs-link-hover-color: var(--sd-teal-hover);
+  --bs-link-hover-color-rgb: 6, 106, 117;
+  --bs-primary: var(--sd-teal);
+  --bs-primary-rgb: 8, 127, 140;
+  --bs-success: var(--sd-green);
+  --bs-success-rgb: 35, 150, 107;
+  --bs-warning: var(--sd-amber);
+  --bs-warning-rgb: 230, 162, 60;
+  --bs-danger: var(--sd-red);
+  --bs-danger-rgb: 197, 48, 48;
+  --bs-border-radius: var(--sd-radius-sm);
+  --bs-border-radius-lg: var(--sd-radius);
+  --bs-focus-ring-color: rgba(8, 127, 140, 0.3);
+}
+
+/* ---- Base ------------------------------------------------------------ */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'cv11', 'ss01';
+  line-height: 1.6;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: var(--sd-navy);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+/* Money and references line up in columns. */
+.sd-figure { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+:focus-visible {
+  outline: 3px solid var(--sd-teal);
+  outline-offset: 2px;
+}
+
+.sd-skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -100px;
+  z-index: 2000;
+  padding: 0.6rem 1rem;
+  background: var(--sd-white);
+  color: var(--sd-navy);
+  border-radius: var(--sd-radius-sm);
+  box-shadow: var(--sd-shadow);
+  font-weight: 600;
+}
+.sd-skip-link:focus { top: 0.75rem; }
+
+/* ---- Buttons --------------------------------------------------------- */
+.btn { font-weight: 600; border-radius: var(--sd-radius-sm); }
+.btn-lg { padding: 0.8rem 1.5rem; font-size: 1rem; }
+
+.btn-primary {
+  --bs-btn-bg: var(--sd-teal);
+  --bs-btn-border-color: var(--sd-teal);
+  --bs-btn-hover-bg: var(--sd-teal-hover);
+  --bs-btn-hover-border-color: var(--sd-teal-hover);
+  --bs-btn-active-bg: var(--sd-teal-hover);
+  --bs-btn-active-border-color: var(--sd-teal-hover);
+  --bs-btn-disabled-bg: var(--sd-teal);
+  --bs-btn-disabled-border-color: var(--sd-teal);
+  --bs-btn-focus-shadow-rgb: 8, 127, 140;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--sd-teal);
+  --bs-btn-border-color: var(--sd-teal);
+  --bs-btn-hover-bg: var(--sd-teal);
+  --bs-btn-hover-border-color: var(--sd-teal);
+  --bs-btn-hover-color: var(--sd-white);
+  --bs-btn-active-bg: var(--sd-teal-hover);
+  --bs-btn-active-border-color: var(--sd-teal-hover);
+  --bs-btn-active-color: var(--sd-white);
+}
+
+/* Secondary button that sits on navy backgrounds. */
+.btn-on-navy {
+  --bs-btn-color: var(--sd-white);
+  --bs-btn-border-color: rgba(255, 255, 255, 0.35);
+  --bs-btn-hover-color: var(--sd-white);
+  --bs-btn-hover-bg: var(--sd-navy-700);
+  --bs-btn-hover-border-color: rgba(255, 255, 255, 0.6);
+  --bs-btn-active-bg: var(--sd-navy-700);
+  --bs-btn-active-color: var(--sd-white);
+}
+
+/* ---- Layout helpers -------------------------------------------------- */
+.sd-section { padding-block: var(--sd-section-y); }
+.sd-section-white { background: var(--sd-white); }
+.sd-section-mint { background: var(--sd-mint); }
+
+.sd-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sd-teal);
+}
+
+.sd-lead { font-size: 1.125rem; color: var(--sd-text-muted); }
+
+.sd-card {
+  background: var(--sd-white);
+  border: 1px solid var(--sd-border);
+  border-radius: var(--sd-radius);
+  box-shadow: var(--sd-shadow-sm);
+}
+
+/* Square tinted container for an icon. */
+.sd-icon-tile {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: var(--sd-radius-sm);
+  background: var(--sd-teal-soft);
+  color: var(--sd-teal-strong);
+  font-size: 1.35rem;
+}
+.sd-icon-tile.is-green { background: var(--sd-green-soft); color: var(--sd-green-strong); }
+.sd-icon-tile.is-amber { background: var(--sd-amber-soft); color: var(--sd-amber-strong); }
+.sd-icon-tile.is-red { background: var(--sd-red-soft); color: var(--sd-red-strong); }
+.sd-icon-tile.is-navy { background: var(--sd-navy); color: var(--sd-white); }
+
+/* Round initials badge for people (buyer, seller, signed-in user). */
+.sd-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--sd-navy);
+  color: var(--sd-white);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.sd-avatar--teal { background: var(--sd-teal); }

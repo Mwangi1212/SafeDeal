@@ -1,0 +1,29 @@
+/* ---- StatusBadge ------------------------------------------------------ */
+.sd-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.sd-badge--teal { background: var(--sd-teal-soft); color: var(--sd-teal-strong); }
+.sd-badge--green { background: var(--sd-green-soft); color: var(--sd-green-strong); }
+.sd-badge--amber { background: var(--sd-amber-soft); color: var(--sd-amber-strong); }
+.sd-badge--red { background: var(--sd-red-soft); color: var(--sd-red-strong); }
+.sd-badge--neutral { background: var(--sd-neutral-soft); color: var(--sd-neutral-strong); }
+
+/* ---- SectionHeader ---------------------------------------------------- */
+.sd-section-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 680px;
+  margin-bottom: 3rem;
+}
+.sd-section-header--center { margin-inline: auto; text-align: center; align-items: center; }
+.sd-section-header--start { align-items: flex-start; }
+.sd-section-title { font-size: clamp(1.75rem, 3.2vw, 2.4rem); margin: 0; }

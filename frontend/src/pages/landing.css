@@ -1,0 +1,324 @@
+/* Styles for the public marketing pages (landing, how it works, about, contact). */
+
+/* ---- Hero ------------------------------------------------------------- */
+.sd-hero {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(3rem, 7vw, 5.5rem) 0 clamp(3.5rem, 8vw, 6.5rem);
+  background:
+    radial-gradient(circle at 85% 20%, var(--sd-mint) 0, transparent 45%),
+    var(--sd-cloud);
+}
+.sd-hero-title {
+  margin: 1rem 0 1.25rem;
+  font-size: clamp(2.3rem, 5.2vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+.sd-hero-text { font-size: clamp(1.05rem, 1.6vw, 1.2rem); color: var(--sd-text-muted); max-width: 540px; }
+.sd-hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 2rem 0 1.75rem; }
+.sd-hero-points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+.sd-hero-points i { color: var(--sd-green); margin-right: 0.35rem; }
+
+@media (max-width: 575.98px) {
+  .sd-hero-actions .btn { width: 100%; }
+}
+
+/* ---- Hero visual ------------------------------------------------------ */
+.sd-hero-visual {
+  position: relative;
+  max-width: 480px;
+  margin: 0 auto;
+  /* Room above/below the card for the floating chips, so they never cover it. */
+  padding: 3.75rem 1.5rem;
+}
+.sd-hero-card {
+  position: relative;
+  z-index: 1;
+  padding: 1.5rem;
+  background: var(--sd-white);
+  border: 1px solid var(--sd-border);
+  border-radius: var(--sd-radius-lg);
+  box-shadow: var(--sd-shadow-lg);
+}
+.sd-hero-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.sd-hero-ref { font-size: 0.78rem; font-weight: 600; color: var(--sd-text-muted); letter-spacing: 0.04em; }
+.sd-hero-item { font-weight: 600; color: var(--sd-navy); }
+
+.sd-hero-parties { display: flex; align-items: center; gap: 0.75rem; margin: 1.75rem 0 1.25rem; }
+.sd-hero-party { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
+.sd-hero-party-role { font-size: 0.78rem; color: var(--sd-text-muted); font-weight: 500; }
+
+
+.sd-hero-escrow { flex: 1; display: flex; align-items: center; margin-bottom: 1.4rem; }
+.sd-hero-escrow-line { flex: 1; border-top: 2px dashed var(--sd-border); }
+.sd-hero-escrow-shield {
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--sd-mint);
+  color: var(--sd-teal);
+  font-size: 1.5rem;
+  box-shadow: 0 0 0 6px var(--sd-white), 0 0 0 7px var(--sd-border);
+}
+
+.sd-hero-amount {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0.9rem 1rem;
+  background: var(--sd-cloud);
+  border-radius: var(--sd-radius-sm);
+  font-size: 0.85rem;
+  color: var(--sd-text-muted);
+}
+.sd-hero-amount strong { font-size: 1.25rem; color: var(--sd-navy); }
+
+.sd-hero-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--sd-text-muted);
+  text-align: center;
+}
+.sd-hero-steps li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.45rem; }
+/* Connector line between dots */
+.sd-hero-steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 11px;
+  left: calc(50% + 14px);
+  width: calc(100% - 28px + 0.5rem);
+  border-top: 2px solid var(--sd-border);
+}
+.sd-hero-steps li.is-done:not(:last-child)::after { border-color: var(--sd-green); }
+.sd-hero-step-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--sd-border);
+  background: var(--sd-white);
+  font-size: 0.8rem;
+}
+.sd-hero-steps .is-done { color: var(--sd-text); }
+.sd-hero-steps .is-done .sd-hero-step-dot { background: var(--sd-green); border-color: var(--sd-green); color: var(--sd-white); }
+.sd-hero-steps .is-current { color: var(--sd-teal-strong); font-weight: 600; }
+.sd-hero-steps .is-current .sd-hero-step-dot { border-color: var(--sd-teal); box-shadow: 0 0 0 4px var(--sd-teal-soft); }
+
+.sd-hero-float {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--sd-white);
+  border: 1px solid var(--sd-border);
+  border-radius: var(--sd-radius);
+  box-shadow: var(--sd-shadow);
+  font-size: 0.78rem;
+  color: var(--sd-text-muted);
+}
+.sd-hero-float .sd-icon-tile { width: 36px; height: 36px; font-size: 1rem; }
+.sd-hero-float strong { display: block; color: var(--sd-navy); font-size: 0.85rem; }
+.sd-hero-float--top { top: 0; right: -0.5rem; }
+.sd-hero-float--bottom { bottom: 0; left: -0.5rem; }
+
+@media (max-width: 575.98px) {
+  .sd-hero-visual { padding: 3.75rem 0.25rem; }
+  .sd-hero-float--top { right: 0; }
+  .sd-hero-float--bottom { left: 0; }
+  .sd-hero-card { padding: 1.25rem; }
+}
+
+/* ---- Feature cards ---------------------------------------------------- */
+.sd-feature { padding: 1.75rem; transition: box-shadow 0.2s, transform 0.2s; }
+.sd-feature:hover { box-shadow: var(--sd-shadow); transform: translateY(-2px); }
+.sd-feature h3 { font-size: 1.1rem; margin: 1.25rem 0 0.5rem; }
+.sd-feature p { color: var(--sd-text-muted); margin: 0; font-size: 0.95rem; }
+
+/* ---- Process steps ---------------------------------------------------- */
+.sd-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sd-step { position: relative; }
+/* Connector between steps on wide screens */
+.sd-step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 28px;
+  left: 72px;
+  right: -1.25rem;
+  border-top: 2px dashed var(--sd-border);
+}
+.sd-step-marker { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem; }
+.sd-step-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--sd-radius);
+  background: var(--sd-navy);
+  color: var(--sd-white);
+  font-size: 1.4rem;
+}
+.sd-step-number {
+  position: relative;
+  z-index: 1;
+  padding-right: 0.5rem;
+  background: var(--sd-cloud);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sd-teal);
+}
+.sd-step-title { font-size: 1.15rem; margin-bottom: 0.5rem; }
+.sd-step-text { color: var(--sd-text-muted); font-size: 0.95rem; margin: 0; }
+
+.sd-steps--detailed .sd-step {
+  padding: 1.75rem;
+  background: var(--sd-white);
+  border: 1px solid var(--sd-border);
+  border-radius: var(--sd-radius);
+}
+.sd-steps--detailed .sd-step::after { display: none; }
+.sd-steps--detailed .sd-step-number { background: transparent; }
+.sd-step-details { margin: 1.25rem 0 0; padding: 1.25rem 0 0; list-style: none; border-top: 1px solid var(--sd-border); font-size: 0.9rem; }
+.sd-step-details li { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; }
+.sd-step-details i { color: var(--sd-green); }
+
+@media (max-width: 991.98px) {
+  .sd-steps { grid-template-columns: repeat(2, 1fr); }
+  .sd-step::after { display: none; }
+}
+@media (max-width: 575.98px) {
+  .sd-steps { grid-template-columns: 1fr; gap: 1.5rem; }
+}
+
+.sd-link-arrow { font-weight: 600; text-decoration: none; display: inline-flex; gap: 0.4rem; align-items: center; }
+.sd-link-arrow i { transition: transform 0.15s; }
+.sd-link-arrow:hover i { transform: translateX(3px); }
+
+/* ---- Buyer / seller benefits ----------------------------------------- */
+.sd-benefit { padding: 2rem; }
+.sd-benefit-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+.sd-benefit-head h3 { font-size: 1.3rem; margin: 0; }
+.sd-checklist { margin: 0; padding: 0; list-style: none; }
+.sd-checklist li { display: flex; gap: 0.65rem; padding: 0.6rem 0; border-top: 1px solid var(--sd-border); }
+.sd-checklist li:first-child { border-top: 0; }
+.sd-checklist i { color: var(--sd-green); font-size: 1.1rem; }
+
+/* ---- Problems --------------------------------------------------------- */
+.sd-problems { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.sd-problem { display: flex; gap: 1.1rem; padding: 1.25rem 1.5rem; }
+.sd-problem h3 { font-size: 1.05rem; margin: 0.15rem 0 0.3rem; }
+.sd-problem p { margin: 0; color: var(--sd-text-muted); font-size: 0.95rem; }
+
+.sd-platforms-label { font-size: 0.85rem; font-weight: 600; color: var(--sd-navy); margin-bottom: 0.6rem; }
+.sd-platforms { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.75rem; padding: 0; list-style: none; }
+.sd-platforms li {
+  padding: 0.35rem 0.85rem;
+  background: var(--sd-white);
+  border: 1px solid var(--sd-border);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.sd-platforms-note { font-size: 0.9rem; color: var(--sd-text-muted); }
+
+/* ---- Final CTA -------------------------------------------------------- */
+.sd-final-cta { padding: var(--sd-section-y) 0; background: var(--sd-cloud); }
+.sd-final-cta-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: clamp(2rem, 5vw, 3.5rem);
+  background: var(--sd-navy);
+  border-radius: var(--sd-radius-lg);
+  box-shadow: var(--sd-shadow-lg);
+}
+.sd-final-cta h2 { color: var(--sd-white); font-size: clamp(1.6rem, 3vw, 2.2rem); margin-bottom: 0.5rem; }
+.sd-final-cta p { color: var(--sd-on-navy-muted); margin: 0; }
+
+/* ---- Inner page header (how it works, about, contact) ------------------ */
+.sd-page-hero {
+  padding: clamp(3rem, 6vw, 4.5rem) 0;
+  background: var(--sd-white);
+  border-bottom: 1px solid var(--sd-border);
+}
+.sd-page-hero h1 { font-size: clamp(2rem, 4.5vw, 3rem); font-weight: 800; letter-spacing: -0.03em; margin: 0.75rem 0 1rem; }
+.sd-page-hero .sd-lead { max-width: 640px; }
+
+/* ---- Info callout ----------------------------------------------------- */
+.sd-callout {
+  display: flex;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--sd-mint);
+  border-left: 4px solid var(--sd-teal);
+  border-radius: var(--sd-radius-sm);
+}
+.sd-callout i { color: var(--sd-teal); font-size: 1.3rem; }
+.sd-callout p { margin: 0; }
+
+/* ---- Status lifecycle (How it works) ---------------------------------- */
+.sd-lifecycle {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sd-lifecycle li { display: flex; align-items: center; gap: 0.5rem; }
+.sd-lifecycle li:not(:last-child)::after {
+  content: '\F285'; /* bootstrap-icons chevron-right */
+  font-family: 'bootstrap-icons';
+  color: var(--sd-text-muted);
+  font-size: 0.8rem;
+}
+
+/* ---- FAQ (Contact) ---------------------------------------------------- */
+.sd-faq { padding: 0; margin-bottom: 0.75rem; }
+.sd-faq summary {
+  padding: 1.1rem 1.5rem;
+  font-weight: 600;
+  color: var(--sd-navy);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.sd-faq summary::-webkit-details-marker { display: none; }
+.sd-faq summary::after { content: '\F282'; font-family: 'bootstrap-icons'; transition: transform 0.2s; }
+.sd-faq[open] summary::after { transform: rotate(180deg); }
+.sd-faq p { padding: 0 1.5rem 1.25rem; margin: 0; color: var(--sd-text-muted); }

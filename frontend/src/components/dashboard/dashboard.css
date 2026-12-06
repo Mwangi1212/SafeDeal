@@ -1,0 +1,29 @@
+.sd-summary { display: flex; gap: 1rem; align-items: flex-start; padding: 1.25rem; height: 100%; }
+.sd-summary-label { margin: 0; font-size: 0.85rem; font-weight: 500; color: var(--sd-text-muted); }
+.sd-summary-value { margin: 0.15rem 0 0; font-size: 1.75rem; line-height: 1.2; color: var(--sd-navy); font-weight: 700; }
+.sd-summary-hint { margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--sd-text-muted); }
+
+.sd-panel { padding: 1.5rem; }
+.sd-panel-title { font-size: 1.1rem; margin-bottom: 1rem; }
+
+.sd-empty { text-align: center; padding: 3rem 1.5rem; }
+.sd-empty .sd-icon-tile { width: 64px; height: 64px; font-size: 1.75rem; margin-bottom: 1rem; }
+.sd-empty h2 { font-size: 1.2rem; margin-bottom: 0.4rem; }
+.sd-empty p { color: var(--sd-text-muted); max-width: 420px; margin: 0 auto 1.25rem; }
+
+.sd-checklist-steps { list-style: none; margin: 0; padding: 0; }
+.sd-checklist-steps li { display: flex; gap: 0.85rem; align-items: flex-start; padding: 0.85rem 0; border-top: 1px solid var(--sd-border); }
+.sd-checklist-steps li:first-child { border-top: 0; padding-top: 0; }
+.sd-checklist-steps .sd-check {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2px solid var(--sd-border);
+  font-size: 0.85rem;
+}
+.sd-checklist-steps .is-done .sd-check { background: var(--sd-green); border-color: var(--sd-green); color: var(--sd-white); }
+.sd-checklist-steps strong { display: block; color: var(--sd-navy); font-size: 0.93rem; }
+.sd-checklist-steps span.sd-check-text { font-size: 0.85rem; color: var(--sd-text-muted); }

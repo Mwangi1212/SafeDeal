@@ -1,0 +1,63 @@
+.sd-auth {
+  display: grid;
+  grid-template-columns: minmax(360px, 5fr) 7fr;
+  min-height: 100vh;
+}
+
+/* ---- Brand panel (desktop only) -------------------------------------- */
+.sd-auth-brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 2.5rem 3rem;
+  background:
+    radial-gradient(circle at 15% 85%, rgba(8, 127, 140, 0.35) 0, transparent 50%),
+    var(--sd-navy);
+  color: var(--sd-on-navy-muted);
+}
+.sd-auth-brand h2 { color: var(--sd-white); font-size: clamp(1.6rem, 2.4vw, 2.1rem); max-width: 420px; margin-bottom: 2rem; }
+.sd-auth-brand ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+.sd-auth-brand li { display: flex; align-items: center; gap: 0.85rem; }
+.sd-auth-brand li i {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: var(--sd-radius-sm);
+  background: var(--sd-navy-700);
+  color: var(--sd-teal-light);
+  font-size: 1.1rem;
+}
+.sd-auth-brand-note { font-size: 0.85rem; margin: 0; display: flex; gap: 0.4rem; }
+
+/* ---- Form side ------------------------------------------------------- */
+.sd-auth-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1.25rem;
+  background: var(--sd-cloud);
+}
+.sd-auth-main:focus { outline: none; }
+.sd-auth-panel { width: 100%; max-width: 460px; }
+.sd-auth-mobile-logo { display: none; margin-bottom: 2rem; }
+.sd-auth-title { font-size: 1.9rem; font-weight: 800; margin-bottom: 0.4rem; }
+.sd-auth-subtitle { color: var(--sd-text-muted); margin-bottom: 1.75rem; }
+.sd-auth-footer { margin-top: 1.5rem; text-align: center; font-size: 0.92rem; color: var(--sd-text-muted); }
+.sd-auth-footer a { font-weight: 600; }
+
+.sd-auth-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+.sd-auth-inline { display: flex; justify-content: flex-end; margin: -0.5rem 0 1.25rem; font-size: 0.88rem; }
+.sd-auth-legal { font-size: 0.82rem; color: var(--sd-text-muted); margin: 1rem 0 0; text-align: center; }
+
+@media (max-width: 991.98px) {
+  .sd-auth { grid-template-columns: 1fr; }
+  .sd-auth-brand { display: none; }
+  .sd-auth-mobile-logo { display: block; }
+  .sd-auth-main { align-items: flex-start; }
+}
+@media (max-width: 479.98px) {
+  .sd-auth-row { grid-template-columns: 1fr; }
+}

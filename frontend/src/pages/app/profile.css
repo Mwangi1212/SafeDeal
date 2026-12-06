@@ -1,0 +1,9 @@
+.sd-profile-summary { text-align: center; }
+.sd-profile-summary h2 { font-size: 1.25rem; margin: 1rem 0 0.15rem; }
+.sd-avatar--lg { width: 84px; height: 84px; font-size: 1.6rem; }
+
+.sd-profile-facts { margin: 0; text-align: left; border-top: 1px solid var(--sd-border); }
+.sd-profile-facts div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--sd-border); }
+.sd-profile-facts div:last-child { border-bottom: 0; padding-bottom: 0; }
+.sd-profile-facts dt { font-weight: 500; color: var(--sd-text-muted); font-size: 0.88rem; }
+.sd-profile-facts dd { margin: 0; font-weight: 600; color: var(--sd-text); font-size: 0.88rem; text-align: right; }

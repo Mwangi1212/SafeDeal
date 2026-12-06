@@ -1,0 +1,53 @@
+import { Route, Routes } from 'react-router-dom'
+
+import AppLayout from './components/layout/AppLayout.jsx'
+import PublicLayout from './components/layout/PublicLayout.jsx'
+import { GuestRoute, ProtectedRoute } from './components/routing/RouteGuards.jsx'
+import AboutPage from './pages/AboutPage.jsx'
+import DashboardPage from './pages/app/DashboardPage.jsx'
+import ProfilePage from './pages/app/ProfilePage.jsx'
+import ForgotPasswordPage from './pages/auth/ForgotPasswordPage.jsx'
+import LoginPage from './pages/auth/LoginPage.jsx'
+import RegisterPage from './pages/auth/RegisterPage.jsx'
+import ResetPasswordPage from './pages/auth/ResetPasswordPage.jsx'
+import ContactPage from './pages/ContactPage.jsx'
+import HomePage from './pages/HomePage.jsx'
+import HowItWorksPage from './pages/HowItWorksPage.jsx'
+import NotFoundPage from './pages/NotFoundPage.jsx'
+import PlaceholderPage from './pages/PlaceholderPage.jsx'
+
+export default function App() {
+  return (
+    <Routes>
+      {/* Public marketing site */}
+      <Route element={<PublicLayout />}>
+        <Route index element={<HomePage />} />
+        <Route path="how-it-works" element={<HowItWorksPage />} />
+        <Route path="about" element={<AboutPage />} />
+        <Route path="contact" element={<ContactPage />} />
+        {/* Legal documents still to be written */}
+        <Route path="terms" element={<PlaceholderPage title="Terms of Service" />} />
+        <Route path="privacy" element={<PlaceholderPage title="Privacy Policy" />} />
+        <Route path="dispute-policy" element={<PlaceholderPage title="Dispute Policy" />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+
+      {/* Signed-out only */}
+      <Route element={<GuestRoute />}>
+        <Route path="login" element={<LoginPage />} />
+        <Route path="register" element={<RegisterPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
+      </Route>
+      {/* Reachable from an email link whether or not you are signed in */}
+      <Route path="reset-password/:uid/:token" element={<ResetPasswordPage />} />
+
+      {/* Signed-in only */}
+      <Route element={<ProtectedRoute />}>
+        <Route element={<AppLayout />}>
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+        </Route>
+      </Route>
+    </Routes>
+  )
+}
