@@ -29,7 +29,7 @@ export default function LoginPage() {
     <AuthLayout
       title="Welcome back"
       subtitle="Log in to view and manage your transactions."
-      footer={<>New to SafeDeal? <Link to="/register">Create an account</Link></>}
+      footer={<>New to SafeDeal? <Link to="/register" state={{ from: location.state?.from }}>Create an account</Link></>}
     >
       {location.state?.sessionEnded && (
         <FormAlert type="warning">Your sign-in took too long, so we stopped it for your security. Please log in again.</FormAlert>

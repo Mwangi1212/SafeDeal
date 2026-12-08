@@ -1,11 +1,17 @@
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+
+import { fetchDeals, fetchSummary } from '../../api/transactions.js'
 
 import SummaryCard from '../../components/dashboard/SummaryCard.jsx'
 import FormAlert from '../../components/forms/FormAlert.jsx'
 import EmptyState from '../../components/ui/EmptyState.jsx'
+import StatusBadge from '../../components/ui/StatusBadge.jsx'
 import { displayName } from '../../components/layout/UserMenu.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
 import usePageTitle from '../../hooks/usePageTitle.js'
+import { formatKES } from '../../utils/format.js'
+import '../../components/transactions/transactions.css'
 
 function greeting() {
   const hour = new Date().getHours()
@@ -14,14 +20,21 @@ function greeting() {
   return 'Good evening'
 }
 
-/**
- * Dashboard shell. Figures are placeholders until transactions exist
- * (Phase 4); the buyer/seller split arrives with them.
- */
+/** Dashboard: counts, the most recent active deals and the getting-started list. */
 export default function DashboardPage() {
   usePageTitle('Dashboard')
   const { user } = useAuth()
   const location = useLocation()
+  const [summary, setSummary] = useState(null)
+  const [recent, setRecent] = useState(null)
+
+  useEffect(() => {
+    fetchSummary().then(setSummary).catch(() => setSummary(null))
+    fetchDeals('open').then((d) => setRecent(d.results.slice(0, 5))).catch(() => setRecent([]))
+  }, [])
+
+  const canCreate = user?.role && user.role !== 'agent'
+  const count = (key) => (summary ? String(summary[key]) : '–')
 
   const steps = [
     { done: true, title: 'Create your account', text: 'You are signed in and ready to go.' },
@@ -30,7 +43,13 @@ export default function DashboardPage() {
       title: 'Add your phone number',
       text: user?.phone_number ? 'We can reach you about your deals.' : <>So we can reach you about deals. <Link to="/profile">Add it in your profile</Link>.</>,
     },
-    { done: false, title: 'Start your first protected transaction', text: 'Transaction creation is coming soon.' },
+    {
+      done: Boolean(summary && (summary.active || summary.completed)),
+      title: 'Start your first protected transaction',
+      text: canCreate
+        ? <><Link to="/transactions/new">Create a deal</Link> and send the link to the other side, or open a link someone sent you.</>
+        : 'Open a deal link someone sent you. Agent deals are coming soon.',
+    },
   ]
 
   return (
@@ -44,29 +63,58 @@ export default function DashboardPage() {
           <h1>{greeting()}, {displayName(user)}</h1>
           <p>Here is an overview of your transactions.</p>
         </div>
-        <button type="button" className="btn btn-primary" disabled title="Coming soon">
-          <i className="bi bi-plus-lg me-1" aria-hidden="true" /> New transaction
-        </button>
+        {canCreate && (
+          <Link to="/transactions/new" className="btn btn-primary">
+            <i className="bi bi-plus-lg me-1" aria-hidden="true" /> New transaction
+          </Link>
+        )}
       </div>
 
       <div className="row g-3 mb-4">
-        <div className="col-sm-6 col-xl-3"><SummaryCard icon="arrow-left-right" label="Active transactions" value="0" /></div>
-        <div className="col-sm-6 col-xl-3"><SummaryCard icon="hourglass-split" tone="amber" label="Awaiting your action" value="0" /></div>
-        <div className="col-sm-6 col-xl-3"><SummaryCard icon="check-circle" tone="green" label="Completed" value="0" /></div>
-        <div className="col-sm-6 col-xl-3"><SummaryCard icon="exclamation-octagon" tone="red" label="Open disputes" value="0" /></div>
+        <div className="col-sm-6 col-xl-3"><SummaryCard icon="arrow-left-right" label="Active transactions" value={count('active')} /></div>
+        <div className="col-sm-6 col-xl-3"><SummaryCard icon="hourglass-split" tone="amber" label="Awaiting your action" value={count('awaiting_you')} /></div>
+        <div className="col-sm-6 col-xl-3"><SummaryCard icon="check-circle" tone="green" label="Completed" value={count('completed')} /></div>
+        <div className="col-sm-6 col-xl-3"><SummaryCard icon="exclamation-octagon" tone="red" label="Open disputes" value={count('disputed')} /></div>
       </div>
 
       <div className="row g-3">
         <div className="col-lg-8">
-          <EmptyState
-            icon="shield-check"
-            title="No transactions yet"
-            className="sd-card h-100"
-            action={<Link to="/how-it-works" className="btn btn-outline-primary">See how it works</Link>}
-          >
-            When you buy or sell through SafeDeal, your deals will appear here with their status and the
-            next step for you to take.
-          </EmptyState>
+          {recent?.length > 0 ? (
+            <section className="sd-card sd-panel h-100" aria-labelledby="recent-title">
+              <div className="d-flex justify-content-between align-items-baseline">
+                <h2 id="recent-title" className="sd-panel-title">Active transactions</h2>
+                <Link to="/transactions" className="small">See all</Link>
+              </div>
+              <ul className="list-unstyled mb-0">
+                {recent.map((deal) => (
+                  <li key={deal.reference} className="sd-party">
+                    <Link to={`/transactions/${deal.reference}`} className="d-flex justify-content-between align-items-center gap-2 text-decoration-none">
+                      <span>
+                        <span className="sd-party__name">{deal.title}</span>
+                        <span className="sd-deal-ref">{deal.reference} · you are the {deal.my_side}</span>
+                      </span>
+                      <span className="text-end">
+                        <span className="d-block sd-figure text-body">{formatKES(deal.amount)}</span>
+                        <StatusBadge status={deal.status} />
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : (
+            <EmptyState
+              icon="shield-check"
+              title="No active transactions"
+              className="sd-card h-100"
+              action={canCreate
+                ? <Link to="/transactions/new" className="btn btn-primary">Create a transaction</Link>
+                : <Link to="/how-it-works" className="btn btn-outline-primary">See how it works</Link>}
+            >
+              When you buy or sell through SafeDeal, your deals appear here with their status and the
+              next step for you to take.
+            </EmptyState>
+          )}
         </div>
         <div className="col-lg-4">
           <section className="sd-card sd-panel h-100" aria-labelledby="getting-started-title">

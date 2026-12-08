@@ -1,4 +1,4 @@
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 import FormAlert from '../../components/forms/FormAlert.jsx'
 import FormField, { PasswordField } from '../../components/forms/FormField.jsx'
@@ -42,6 +42,7 @@ export default function RegisterPage() {
   usePageTitle('Create your account')
   const { register } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   // "Sign up as a seller" etc. link here with ?role=seller: pre-select it.
   // Only the real role values are accepted; anything else is ignored, and
   // the person can still change their choice before submitting.
@@ -70,14 +71,14 @@ export default function RegisterPage() {
 
   const onSubmit = form.submit(async (data) => {
     await register(data) // account created; a code has been emailed
-    navigate('/verify')
+    navigate('/verify', { state: { from: location.state?.from } })
   })
 
   return (
     <AuthLayout
       title="Create your account"
       subtitle="Tell us who you are and how you will use SafeDeal."
-      footer={<>Already have an account? <Link to="/login">Log in</Link></>}
+      footer={<>Already have an account? <Link to="/login" state={{ from: location.state?.from }}>Log in</Link></>}
     >
       <StepIndicator steps={SIGNUP_STEPS} current={0} />
       <FormAlert>{form.formError}</FormAlert>

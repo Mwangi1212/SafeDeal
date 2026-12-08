@@ -14,8 +14,8 @@ const NAV = [
   {
     heading: 'Transactions',
     items: [
-      { icon: 'plus-circle', label: 'New transaction', soon: true },
-      { icon: 'arrow-left-right', label: 'My transactions', soon: true },
+      { to: '/transactions/new', icon: 'plus-circle', label: 'New transaction' },
+      { to: '/transactions', icon: 'arrow-left-right', label: 'My transactions', end: true },
       { icon: 'exclamation-octagon', label: 'Disputes', soon: true },
       { icon: 'clock-history', label: 'History', soon: true },
     ],
@@ -54,7 +54,7 @@ export default function Sidebar({ open, onClose, onLogout }) {
                         <span className="sd-soon">Soon</span>
                       </span>
                     ) : (
-                      <NavLink to={item.to} className="sd-sidebar-link" onClick={onClose}>
+                      <NavLink to={item.to} end={item.end} className="sd-sidebar-link" onClick={onClose}>
                         <i className={`bi bi-${item.icon}`} aria-hidden="true" />
                         {item.label}
                       </NavLink>

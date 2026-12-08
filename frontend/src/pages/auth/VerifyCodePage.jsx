@@ -60,7 +60,9 @@ export default function VerifyCodePage() {
     const target = safeRedirect(location.state?.from)
     // /admin/ is served by Django, not React: load it as a real page.
     if (target.startsWith('/admin')) window.location.assign(target)
-    else if (pending.purpose === 'verify_email') navigate('/dashboard', { replace: true, state: { welcome: true } })
+    // New accounts land on the dashboard's welcome, unless they were heading
+    // somewhere specific (e.g. a deal invitation link).
+    else if (pending.purpose === 'verify_email') navigate(location.state?.from ? target : '/dashboard', { replace: true, state: { welcome: true } })
     else navigate(target, { replace: true })
   }
 

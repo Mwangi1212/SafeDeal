@@ -1,0 +1,127 @@
+/* ---- Deals: shared pieces (DealParts.jsx) and the transaction pages ----- */
+
+/* Fee breakdown */
+.sd-fees { margin: 0; }
+.sd-fees__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--sd-border);
+}
+.sd-fees__row:last-child { border-bottom: 0; }
+.sd-fees__row dt { font-weight: 400; color: var(--sd-text-muted); display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.sd-fees__row dd { margin: 0; text-align: right; white-space: nowrap; }
+.sd-fees__row.is-total dt { color: var(--sd-text); font-weight: 600; }
+.sd-fees__row.is-me { background: var(--sd-ivory); margin-inline: -0.75rem; padding-inline: 0.75rem; border-radius: var(--sd-radius-sm); }
+.sd-fees__note { font-size: 0.75rem; padding: 0.05rem 0.5rem; border-radius: 999px; background: var(--sd-neutral-soft); color: var(--sd-neutral-strong); }
+.sd-fees__you { font-size: 0.7rem; font-weight: 700; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--sd-orange-strong); color: var(--sd-white); }
+
+/* Parties */
+.sd-party { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.75rem 0; border-bottom: 1px solid var(--sd-border); }
+.sd-party:last-child { border-bottom: 0; }
+.sd-party__role { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sd-text-muted); }
+.sd-party__name { font-weight: 600; color: var(--sd-espresso); display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.sd-party__you { font-weight: 400; color: var(--sd-text-muted); }
+.sd-party__waiting { color: var(--sd-text-muted); font-style: italic; }
+
+/* Deadline line */
+.sd-deadline { display: flex; gap: 0.5rem; align-items: baseline; margin: 0; color: var(--sd-text); }
+.sd-deadline i { color: var(--sd-amber-strong); }
+.sd-deadline.is-past i { color: var(--sd-red-strong); }
+
+/* Demo-mode note */
+.sd-demo-note { display: flex; gap: 0.5rem; align-items: baseline; font-size: 0.85rem; color: var(--sd-text-muted); margin: 0.75rem 0 0; }
+
+/* Deal list */
+.sd-deal-tabs { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.sd-deal-tabs button {
+  border: 1px solid var(--sd-border);
+  background: var(--sd-white);
+  color: var(--sd-text);
+  border-radius: 999px;
+  padding: 0.4rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.sd-deal-tabs button[aria-selected="true"] { background: var(--sd-espresso); border-color: var(--sd-espresso); color: var(--sd-white); }
+.sd-deal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.sd-deal-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.35rem 1rem;
+  padding: 1rem 1.25rem;
+  color: inherit;
+  text-decoration: none;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.sd-deal-row:hover { border-color: var(--sd-border-strong); box-shadow: var(--sd-shadow-sm); color: inherit; }
+.sd-deal-row__title { font-weight: 600; color: var(--sd-espresso); margin: 0; }
+.sd-deal-row__meta { font-size: 0.85rem; color: var(--sd-text-muted); margin: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; }
+.sd-deal-row__amount { font-size: 1.05rem; text-align: right; margin: 0; }
+.sd-deal-row__side { justify-self: end; }
+
+/* Deal page */
+.sd-deal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 0.25rem; }
+.sd-deal-ref { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; color: var(--sd-text-muted); }
+.sd-next-step { border-left: 4px solid var(--sd-orange-strong); }
+.sd-next-step h2 { font-size: 1.05rem; margin: 0 0 0.35rem; }
+.sd-next-step p { margin: 0 0 0.5rem; color: var(--sd-text-muted); }
+.sd-invite-link { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.sd-invite-link input { flex: 1 1 260px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; background: var(--sd-ivory); }
+.sd-description { white-space: pre-wrap; margin: 0; }
+
+/* Timeline */
+.sd-timeline { list-style: none; margin: 0; padding: 0; position: relative; }
+.sd-timeline li { position: relative; padding: 0 0 1rem 1.6rem; }
+.sd-timeline li::before {
+  content: '';
+  position: absolute;
+  left: 0.35rem;
+  top: 0.45rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--sd-cocoa);
+}
+.sd-timeline li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: calc(0.65rem - 1px);
+  top: 1.1rem;
+  bottom: 0;
+  width: 2px;
+  background: var(--sd-border);
+}
+.sd-timeline li:last-child { padding-bottom: 0; }
+.sd-timeline li:last-child::before { background: var(--sd-orange-strong); }
+.sd-timeline__label { font-weight: 600; color: var(--sd-espresso); }
+.sd-timeline__meta { font-size: 0.8rem; color: var(--sd-text-muted); }
+.sd-timeline__note { margin: 0.15rem 0 0; font-size: 0.9rem; }
+
+/* Create form: who-pays choice */
+.sd-choice { border: 0; padding: 0; margin: 0 0 1.1rem; min-width: 0; }
+.sd-choice__options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.sd-choice__option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.6rem 0.5rem;
+  border: 1px solid var(--sd-border-strong);
+  border-radius: var(--sd-radius-sm);
+  background: var(--sd-white);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: center;
+}
+.sd-choice__option.is-selected { border-color: var(--sd-orange-strong); background: var(--sd-ivory); color: var(--sd-espresso); box-shadow: inset 0 0 0 1px var(--sd-orange-strong); }
+.sd-choice__option:focus-within { outline: 3px solid var(--sd-orange); outline-offset: 2px; }
+@media (max-width: 575.98px) { .sd-choice__options { grid-template-columns: 1fr; } }
+
+.sd-quote { position: sticky; top: 88px; }
+
+/* Invitation page */
+.sd-invite { max-width: 760px; margin-inline: auto; }
+.sd-invite__actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }

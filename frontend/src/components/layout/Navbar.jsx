@@ -83,8 +83,10 @@ export default function Navbar() {
           <div className="sd-navbar-actions">
             {isAuthenticated ? (
               <>
-                <button type="button" className="btn btn-on-dark" onClick={handleLogout}>
-                  <i className="bi bi-box-arrow-right me-2" aria-hidden="true" />Log out
+                {/* Icon-only on wide screens (the bar is full there); full label in the phone menu. */}
+                <button type="button" className="btn btn-on-dark sd-navbar-logout" onClick={handleLogout} title="Log out">
+                  <i className="bi bi-box-arrow-right" aria-hidden="true" />
+                  <span className="sd-navbar-logout__label">Log out</span>
                 </button>
                 <Link to="/dashboard" className="btn btn-primary">
                   <i className="bi bi-grid-1x2 me-2" aria-hidden="true" />Go to dashboard

@@ -61,6 +61,15 @@
 .sd-navbar-link.active { color: var(--sd-white); box-shadow: inset 0 -2px 0 var(--sd-orange); border-radius: 0; }
 
 .sd-navbar-actions { display: flex; gap: 0.6rem; }
+.sd-navbar-actions .btn,
+.sd-navbar-link { white-space: nowrap; }
+.sd-navbar-logout__label { margin-left: 0.5rem; }
+@media (min-width: 1200px) {
+  .sd-navbar-logout__label {
+    /* visually hidden, still read by screen readers */
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+}
 
 /* Phones and tablets (below 1200px, where seven links and two buttons no
  * longer fit in one row): the menu drops down below the bar. */

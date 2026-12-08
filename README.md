@@ -223,6 +223,36 @@ The provider's dashboard shows when each record is verified.
 - Email addresses are personal data: the provider processes them on
   SafeDeal's behalf, so check its data-processing terms.
 
+## Transactions (deals)
+
+A deal is between one buyer and one seller. Either side creates it at
+**New transaction** and sends the other side the private invitation link
+(`/deal/<token>`).
+
+| Step | Who | Rule |
+|------|-----|------|
+| Create | Buyer or seller (agents: later) | Price KES 100–1,000,000; dispatch time 1–14 days; creator picks who pays the fee |
+| Accept / decline | The other side, via the link | Opposite role, within 72 h; the link works once |
+| Pay | Buyer | Within 48 h of acceptance. Payment (M-Pesa) arrives in the next phase |
+| Cancel | Creator before acceptance; either side while awaiting payment | After payment, disputes replace cancelling |
+
+Terms can't change after acceptance. Every step is written to the deal's
+timeline, which can't be edited, and both sides see it. Staff can view
+deals read-only in `/admin`.
+
+Fee and limits are settings (`TRANSACTION_*` in `config/settings.py`,
+overridable by environment variables). Each deal keeps the fee percentage
+it was created with. In development mode no money moves and no fee is
+charged.
+
+**Deadlines** close a deal automatically the next time anyone opens it.
+To also close deals nobody opens, run the sweep (on Render: a Cron Job,
+for example hourly):
+
+```bash
+python manage.py expire_transactions
+```
+
 ## Deployment (Render)
 
 The repository deploys as a single Docker image (`Dockerfile`): stage one

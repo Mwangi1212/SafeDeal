@@ -161,6 +161,21 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 # ---------------------------------------------------------------------------
+# Transactions (apps/transactions). Demo mode: fees are shown, never charged.
+# Changing these affects new deals only; each deal stores the values it was
+# created with.
+# ---------------------------------------------------------------------------
+from decimal import Decimal  # noqa: E402
+
+TRANSACTION_FEE_PERCENT = Decimal(env("TRANSACTION_FEE_PERCENT", "2.5"))
+TRANSACTION_MIN_AMOUNT = Decimal(env("TRANSACTION_MIN_AMOUNT", "100"))        # KES
+TRANSACTION_MAX_AMOUNT = Decimal(env("TRANSACTION_MAX_AMOUNT", "1000000"))    # KES
+TRANSACTION_ACCEPT_HOURS = int(env("TRANSACTION_ACCEPT_HOURS", "72"))   # invite link expires
+TRANSACTION_PAY_HOURS = int(env("TRANSACTION_PAY_HOURS", "48"))         # after acceptance
+TRANSACTION_DISPATCH_DAYS_MIN = 1
+TRANSACTION_DISPATCH_DAYS_MAX = 14
+
+# ---------------------------------------------------------------------------
 # Django REST Framework
 # Session auth: the SPA is served from the same origin as the API, so the
 # browser's session cookie authenticates requests and Django's CSRF

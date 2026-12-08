@@ -5,7 +5,10 @@ import PublicLayout from './components/layout/PublicLayout.jsx'
 import { GuestRoute, ProtectedRoute } from './components/routing/RouteGuards.jsx'
 import AboutPage from './pages/AboutPage.jsx'
 import DashboardPage from './pages/app/DashboardPage.jsx'
+import NewTransactionPage from './pages/app/NewTransactionPage.jsx'
 import ProfilePage from './pages/app/ProfilePage.jsx'
+import TransactionDetailPage from './pages/app/TransactionDetailPage.jsx'
+import TransactionsListPage from './pages/app/TransactionsListPage.jsx'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage.jsx'
 import LoginPage from './pages/auth/LoginPage.jsx'
 import RegisterPage from './pages/auth/RegisterPage.jsx'
@@ -14,6 +17,7 @@ import VerifyCodePage from './pages/auth/VerifyCodePage.jsx'
 import ContactPage from './pages/ContactPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import HowItWorksPage from './pages/HowItWorksPage.jsx'
+import InvitePage from './pages/InvitePage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
 import RoleServicesPage from './pages/RoleServicesPage.jsx'
@@ -35,6 +39,8 @@ export default function App() {
         <Route path="terms" element={<PlaceholderPage title="Terms of Service" />} />
         <Route path="privacy" element={<PlaceholderPage title="Privacy Policy" />} />
         <Route path="dispute-policy" element={<PlaceholderPage title="Dispute Policy" />} />
+        {/* Deal invitation link: works signed in or out (the page explains what to do) */}
+        <Route path="deal/:token" element={<InvitePage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
 
@@ -54,6 +60,9 @@ export default function App() {
         <Route element={<AppLayout />}>
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="transactions" element={<TransactionsListPage />} />
+          <Route path="transactions/new" element={<NewTransactionPage />} />
+          <Route path="transactions/:reference" element={<TransactionDetailPage />} />
         </Route>
       </Route>
     </Routes>
