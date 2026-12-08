@@ -60,22 +60,6 @@
   --sd-neutral-soft: #EFE7DF;
   --sd-neutral-strong: #6A5A4F;
 
-  /* ---- Legacy names (temporary) ----------------------------------------
-   * The first version of the design used a navy/teal palette. These aliases
-   * let older stylesheets pick up the new brand immediately. Each one is
-   * removed once no file uses it any more.
-   */
-  --sd-navy: var(--sd-espresso);
-  --sd-navy-700: var(--sd-espresso-700);
-  --sd-teal: var(--sd-orange-strong);
-  --sd-teal-hover: var(--sd-orange-deep);
-  --sd-teal-light: var(--sd-orange-light);
-  --sd-teal-soft: var(--sd-cocoa-soft);
-  --sd-teal-strong: var(--sd-cocoa-strong);
-  --sd-cloud: var(--sd-ivory);
-  --sd-mint: var(--sd-beige);
-  --sd-on-navy-muted: var(--sd-on-dark-muted);
-
   /* ---- Shape, depth, spacing ----------------------------------------- */
   --sd-radius-sm: 8px;
   --sd-radius: 12px;
@@ -206,10 +190,8 @@ h1, h2, h3, h4, h5, h6 {
   --bs-btn-focus-shadow-rgb: 128, 84, 61;
 }
 
-/* Secondary button on espresso backgrounds (hero, footer CTA).
- * .btn-on-navy is the old name, kept until the JSX is updated. */
-.btn-on-dark,
-.btn-on-navy {
+/* Secondary button on espresso backgrounds (hero, footer CTA). */
+.btn-on-dark {
   --bs-btn-color: var(--sd-white);
   --bs-btn-border-color: rgba(255, 255, 255, 0.35);
   --bs-btn-hover-color: var(--sd-white);
@@ -230,9 +212,7 @@ h1, h2, h3, h4, h5, h6 {
 /* ---- Layout helpers -------------------------------------------------- */
 .sd-section { padding-block: var(--sd-section-y); }
 .sd-section-white { background: var(--sd-white); }
-/* .sd-section-mint is the old name for the beige section. */
-.sd-section-beige,
-.sd-section-mint {
+.sd-section-beige {
   background: var(--sd-beige);
   /* Beige is darker than ivory, so small orange text needs the deeper shade. */
   --bs-link-color-rgb: 148, 73, 42;
@@ -274,8 +254,7 @@ h1, h2, h3, h4, h5, h6 {
 .sd-icon-tile.is-green { background: var(--sd-green-soft); color: var(--sd-green-strong); }
 .sd-icon-tile.is-amber { background: var(--sd-amber-soft); color: var(--sd-amber-strong); }
 .sd-icon-tile.is-red { background: var(--sd-red-soft); color: var(--sd-red-strong); }
-.sd-icon-tile.is-espresso,
-.sd-icon-tile.is-navy { background: var(--sd-espresso); color: var(--sd-white); }
+.sd-icon-tile.is-espresso { background: var(--sd-espresso); color: var(--sd-white); }
 
 /* Round initials badge for people (buyer, seller, signed-in user). */
 .sd-avatar {
@@ -289,5 +268,4 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 700;
   font-size: 0.9rem;
 }
-.sd-avatar--accent,
-.sd-avatar--teal { background: var(--sd-orange-strong); }
+.sd-avatar--accent { background: var(--sd-orange-strong); }

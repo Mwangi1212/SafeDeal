@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 
 import Reveal from '../ui/Reveal.jsx'
 
-/** Closing navy call-to-action band, reused at the bottom of public pages. */
+/** Closing espresso call-to-action band, reused at the bottom of public pages. */
 export default function FinalCta({
   title = 'Make Your Next Online Deal a Safer One.',
   text = 'Create a free account and start your first protected transaction in minutes.',

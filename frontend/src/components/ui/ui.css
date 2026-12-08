@@ -13,8 +13,6 @@
 /* One class per tone; StatusBadge.jsx builds the name from the tone in
  * constants/transactionStatus.js (e.g. tone "cocoa" → .sd-badge--cocoa). */
 .sd-badge--cocoa { background: var(--sd-cocoa-soft); color: var(--sd-cocoa-strong); }
-/* Old name, removed once transactionStatus.js uses "cocoa". */
-.sd-badge--teal { background: var(--sd-teal-soft); color: var(--sd-teal-strong); }
 .sd-badge--green { background: var(--sd-green-soft); color: var(--sd-green-strong); }
 .sd-badge--amber { background: var(--sd-amber-soft); color: var(--sd-amber-strong); }
 .sd-badge--red { background: var(--sd-red-soft); color: var(--sd-red-strong); }
