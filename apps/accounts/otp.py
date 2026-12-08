@@ -199,6 +199,11 @@ def issue_code(user, purpose, *, reuse_recent=False):
         # Never pretend it was sent. The caller rolls the request back.
         logger.exception("Could not send %s code email to user %s", purpose, user.pk)
         raise EmailNotSent()
+    if "console" in settings.EMAIL_BACKEND:
+        # Email is not connected (e.g. a fresh Render deploy): the code is only
+        # in the logs. One searchable line, on the same stream as the server's
+        # own messages. Never happens once a real email backend is set.
+        logger.warning("EMAIL NOT CONNECTED: SafeDeal %s code for %s is %s", purpose, user.email, code)
     return row
 
 

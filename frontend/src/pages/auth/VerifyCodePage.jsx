@@ -130,8 +130,9 @@ export default function VerifyCodePage() {
       {pending.purpose === 'verify_email' && <StepIndicator steps={SIGNUP_STEPS} current={1} />}
       {pending.email_delivery === 'console' && (
         <FormAlert type="info">
-          <strong>Development mode:</strong> email is not connected yet, so nothing is sent to a real
-          inbox. Your code is printed in the terminal running Django (<code>manage.py runserver</code>).
+          <strong>Email is not connected yet,</strong> so nothing is sent to a real inbox. The code is
+          written to the server log: the terminal running Django locally, or the service's
+          {' '}<strong>Logs</strong> tab on Render (search for <code>EMAIL NOT CONNECTED</code>).
         </FormAlert>
       )}
       <FormAlert type="success">{notice}</FormAlert>

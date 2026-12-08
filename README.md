@@ -163,8 +163,36 @@ over HTTPS instead, as a Gmail or Google Workspace account. It is set up once:
 
    Sign in with the account SafeDeal should send from. The command prints
    `GMAIL_REFRESH_TOKEN`, `EMAIL_BACKEND` and `DEFAULT_FROM_EMAIL` lines.
-5. Put all of them in `.env` and in the Render variables, then test
-   with `sendtestemail` (step 3 above).
+5. Put all of them in `.env` to test locally with `sendtestemail` (step 3
+   above), then add them to the host (below).
+
+#### Variables to add on Render
+
+Render dashboard → the `safedeal` web service → **Environment**. Add all
+five in one go and save; Render redeploys automatically. If `EMAIL_BACKEND`
+is set but any `GMAIL_*` value is missing, the app refuses to start.
+
+| Key | Value | Where it comes from |
+|-----|-------|---------------------|
+| `EMAIL_BACKEND` | `apps.notifications.email_backends.GmailAPIBackend` | Fixed value |
+| `GMAIL_CLIENT_ID` | ends in `.apps.googleusercontent.com` | Step 3 |
+| `GMAIL_CLIENT_SECRET` | starts with `GOCSPX-` | Step 3 |
+| `GMAIL_REFRESH_TOKEN` | starts with `1//` | Step 4 (`gmail_authorize`) |
+| `DEFAULT_FROM_EMAIL` | `SafeDeal <the-gmail-address-you-signed-in-with>` | Step 4 prints it |
+
+These are secrets: enter them only in Render and in your local `.env`,
+never in a committed file.
+
+**Check it works:** after the redeploy, sign in to the app. The code
+should arrive by email instead of appearing in the service's **Logs** tab.
+If it doesn't, the Logs tab shows Google's error:
+
+| Error in the logs | Fix |
+|-------------------|-----|
+| `invalid_grant` | Token revoked, password changed, or (personal Gmail) the app was left in *Testing* and the token expired after 7 days. Publish the app, run `gmail_authorize` again, replace `GMAIL_REFRESH_TOKEN`. |
+| `invalid_client` | `GMAIL_CLIENT_ID` or `GMAIL_CLIENT_SECRET` is wrong, or has extra spaces. |
+| `PERMISSION_DENIED` / `insufficient` scope | The `gmail.send` scope was not granted. Add it on the consent screen and run `gmail_authorize` again. |
+| App won't start: `EMAIL_BACKEND is the Gmail API but these are not set` | One of the `GMAIL_*` variables is missing or blank. |
 
 `DEFAULT_FROM_EMAIL` must be the authorised account, or a verified
 *Send mail as* alias in Gmail settings, because Gmail rewrites other From
