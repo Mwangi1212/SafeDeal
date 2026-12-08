@@ -6,6 +6,8 @@ import Reveal from '../ui/Reveal.jsx'
 export default function FinalCta({
   title = 'Make Your Next Online Deal a Safer One.',
   text = 'Create a free account and start your first protected transaction in minutes.',
+  to = '/register',
+  cta = 'Get Started',
 }) {
   return (
     <section className="sd-final-cta" aria-labelledby="final-cta-title">
@@ -15,8 +17,8 @@ export default function FinalCta({
             <h2 id="final-cta-title">{title}</h2>
             <p>{text}</p>
           </div>
-          <Link to="/register" className="btn btn-primary btn-lg sd-btn-animated">
-            Get Started <i className="bi bi-arrow-right ms-1 sd-btn-arrow" aria-hidden="true" />
+          <Link to={to} className="btn btn-primary btn-lg sd-btn-animated">
+            {cta} <i className="bi bi-arrow-right ms-1 sd-btn-arrow" aria-hidden="true" />
           </Link>
         </Reveal>
       </div>

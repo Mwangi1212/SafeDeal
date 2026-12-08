@@ -16,6 +16,7 @@ import HomePage from './pages/HomePage.jsx'
 import HowItWorksPage from './pages/HowItWorksPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
+import RoleServicesPage from './pages/RoleServicesPage.jsx'
 
 export default function App() {
   return (
@@ -24,6 +25,10 @@ export default function App() {
       <Route element={<PublicLayout />}>
         <Route index element={<HomePage />} />
         <Route path="how-it-works" element={<HowItWorksPage />} />
+        {/* Role pages behind the navbar's Buyers / Sellers / Agents dropdowns */}
+        <Route path="buyers" element={<RoleServicesPage key="buyers" roleKey="buyers" />} />
+        <Route path="sellers" element={<RoleServicesPage key="sellers" roleKey="sellers" />} />
+        <Route path="agents" element={<RoleServicesPage key="agents" roleKey="agents" />} />
         <Route path="about" element={<AboutPage />} />
         <Route path="contact" element={<ContactPage />} />
         {/* Legal documents still to be written */}

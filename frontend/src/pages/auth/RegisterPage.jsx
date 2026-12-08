@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import FormAlert from '../../components/forms/FormAlert.jsx'
 import FormField, { PasswordField } from '../../components/forms/FormField.jsx'
@@ -8,6 +8,7 @@ import RolePicker from '../../components/forms/RolePicker.jsx'
 import StepIndicator, { SIGNUP_STEPS } from '../../components/forms/StepIndicator.jsx'
 import SubmitButton from '../../components/forms/SubmitButton.jsx'
 import AuthLayout from '../../components/layout/AuthLayout.jsx'
+import { ROLES } from '../../constants/roles.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import useForm from '../../hooks/useForm.js'
 import usePageTitle from '../../hooks/usePageTitle.js'
@@ -41,8 +42,13 @@ export default function RegisterPage() {
   usePageTitle('Create your account')
   const { register } = useAuth()
   const navigate = useNavigate()
+  // "Sign up as a seller" etc. link here with ?role=seller: pre-select it.
+  // Only the real role values are accepted; anything else is ignored, and
+  // the person can still change their choice before submitting.
+  const [params] = useSearchParams()
+  const roleFromLink = ROLES.some((r) => r.value === params.get('role')) ? params.get('role') : ''
   const form = useForm({
-    role: '',
+    role: roleFromLink,
     first_name: '',
     last_name: '',
     email: '',

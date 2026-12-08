@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 
 import { useAuth } from '../../context/AuthContext.jsx'
+import { ROLE_NAV } from '../../constants/roleNav.js'
 import Logo from '../brand/Logo.jsx'
+import NavDropdown from './NavDropdown.jsx'
 import './layout.css'
 
 const PUBLIC_LINKS = [
@@ -15,14 +17,33 @@ const PUBLIC_LINKS = [
 /**
  * Public site navigation. The mobile menu is driven by React state rather
  * than Bootstrap's JavaScript, so React stays the single owner of the DOM.
+ *
+ * Order: Home, then the Buyers / Sellers / Agents dropdowns, then the other
+ * PUBLIC_LINKS. Below 1200px everything moves into the menu button, where
+ * the dropdowns expand in place.
  */
 export default function Navbar() {
   const [open, setOpen] = useState(false)
+  // Which role dropdown is open ('buyers' | 'sellers' | 'agents' | null).
+  const [openMenu, setOpenMenu] = useState(null)
   const location = useLocation()
   const { isAuthenticated } = useAuth()
 
-  // Close the mobile menu after navigating.
-  useEffect(() => setOpen(false), [location.pathname])
+  // Close the mobile menu and any dropdown after navigating.
+  useEffect(() => {
+    setOpen(false)
+    setOpenMenu(null)
+  }, [location.pathname, location.hash])
+
+  const closeMenu = useCallback(() => setOpenMenu(null), [])
+  const [homeLink, ...otherLinks] = PUBLIC_LINKS
+  const renderLink = (link) => (
+    <li key={link.to}>
+      <NavLink to={link.to} end={link.end} className="sd-navbar-link">
+        {link.label}
+      </NavLink>
+    </li>
+  )
 
   return (
     <header className="sd-navbar">
@@ -31,7 +52,7 @@ export default function Navbar() {
 
         <button
           type="button"
-          className="sd-navbar-toggle d-lg-none"
+          className="sd-navbar-toggle d-xl-none"
           aria-controls="sd-main-menu"
           aria-expanded={open}
           aria-label={open ? 'Close menu' : 'Open menu'}
@@ -42,13 +63,17 @@ export default function Navbar() {
 
         <div id="sd-main-menu" className={`sd-navbar-menu ${open ? 'is-open' : ''}`}>
           <ul className="sd-navbar-links">
-            {PUBLIC_LINKS.map((link) => (
-              <li key={link.to}>
-                <NavLink to={link.to} end={link.end} className="sd-navbar-link">
-                  {link.label}
-                </NavLink>
-              </li>
+            {renderLink(homeLink)}
+            {ROLE_NAV.map((section) => (
+              <NavDropdown
+                key={section.key}
+                section={section}
+                open={openMenu === section.key}
+                onToggle={() => setOpenMenu((current) => (current === section.key ? null : section.key))}
+                onClose={closeMenu}
+              />
             ))}
+            {otherLinks.map(renderLink)}
           </ul>
           <div className="sd-navbar-actions">
             {isAuthenticated ? (

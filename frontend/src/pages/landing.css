@@ -484,3 +484,9 @@
 .sd-faq summary::after { content: '\F282'; font-family: 'bootstrap-icons'; transition: transform 0.2s; }
 .sd-faq[open] summary::after { transform: rotate(180deg); }
 .sd-faq p { padding: 0 1.5rem 1.25rem; margin: 0; color: var(--sd-text-muted); }
+
+/* ---- Role pages (/buyers, /sellers, /agents) -------------------------- */
+.sd-role-hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
+/* Navbar links jump to these sections; keep them clear of the sticky bar. */
+.sd-role-service { scroll-margin-top: calc(var(--sd-navbar-h) + 1.5rem); }
+.sd-role-others { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 2.5rem; }
