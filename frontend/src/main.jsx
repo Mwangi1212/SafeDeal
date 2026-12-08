@@ -10,13 +10,19 @@ import './styles/theme.css'
 
 import App from './App.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
+import { ToastProvider } from './context/ToastContext.jsx'
 
+// Providers wrap the app from the outside in. ToastProvider sits outside
+// AuthProvider so that sign-in code can also show toasts (for example
+// "Your session has expired").
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </ToastProvider>
     </BrowserRouter>
   </StrictMode>,
 )

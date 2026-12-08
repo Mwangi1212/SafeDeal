@@ -10,6 +10,10 @@
   line-height: 1.2;
   white-space: nowrap;
 }
+/* One class per tone; StatusBadge.jsx builds the name from the tone in
+ * constants/transactionStatus.js (e.g. tone "cocoa" → .sd-badge--cocoa). */
+.sd-badge--cocoa { background: var(--sd-cocoa-soft); color: var(--sd-cocoa-strong); }
+/* Old name, removed once transactionStatus.js uses "cocoa". */
 .sd-badge--teal { background: var(--sd-teal-soft); color: var(--sd-teal-strong); }
 .sd-badge--green { background: var(--sd-green-soft); color: var(--sd-green-strong); }
 .sd-badge--amber { background: var(--sd-amber-soft); color: var(--sd-amber-strong); }
@@ -27,3 +31,66 @@
 .sd-section-header--center { margin-inline: auto; text-align: center; align-items: center; }
 .sd-section-header--start { align-items: flex-start; }
 .sd-section-title { font-size: clamp(1.75rem, 3.2vw, 2.4rem); margin: 0; }
+
+/* ---- Scroll reveal (components/ui/Reveal.jsx) ---------------------------
+ * Hidden and 24px lower until the element scrolls into view, then it eases
+ * into place. Only opacity and transform change, which the browser can
+ * animate smoothly without re-laying out the page. */
+.sd-reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--sd-reveal-delay, 0s);
+}
+.sd-reveal.is-visible { opacity: 1; transform: none; }
+
+/* Visitors who ask for less motion see everything straight away. */
+@media (prefers-reduced-motion: reduce) {
+  .sd-reveal { opacity: 1; transform: none; }
+}
+
+/* ---- Skeleton (components/ui/Skeleton.jsx) ----------------------------
+ * Warm grey placeholder blocks with a light band sweeping across them.
+ * Reduced motion: the global rule in styles/theme.css stops the sweep, so
+ * the blocks simply stay still.
+ */
+.sd-skeleton {
+  display: block;
+  background-color: var(--sd-neutral-soft);
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--sd-white) 65%, transparent) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: sd-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+.sd-skeleton--text { height: 0.9em; border-radius: 4px; }
+.sd-skeleton--rect { height: 6rem; border-radius: var(--sd-radius); }
+.sd-skeleton--circle { width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; }
+
+.sd-skeleton-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: 100%;
+}
+
+@keyframes sd-skeleton-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+
+/* ---- EmptyState (components/ui/EmptyState.jsx) ------------------------
+ * Same look as the original dashboard block: centred icon tile, title,
+ * muted text and an optional button.
+ */
+.sd-empty { text-align: center; padding: 3rem 1.5rem; }
+.sd-empty .sd-icon-tile { width: 64px; height: 64px; font-size: 1.75rem; margin-bottom: 1rem; }
+.sd-empty__title { font-size: 1.2rem; margin-bottom: 0.4rem; }
+.sd-empty__text { color: var(--sd-text-muted); max-width: 420px; margin: 0 auto 1.25rem; }
+.sd-empty__text:last-child { margin-bottom: 0; }

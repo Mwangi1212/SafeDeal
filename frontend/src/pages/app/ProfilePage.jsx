@@ -1,14 +1,15 @@
-import { useState } from 'react'
-
 import { changePassword, updateProfile } from '../../api/auth.js'
 import FormAlert from '../../components/forms/FormAlert.jsx'
 import FormField, { PasswordField } from '../../components/forms/FormField.jsx'
 import PasswordRules from '../../components/forms/PasswordRules.jsx'
+import RolePicker from '../../components/forms/RolePicker.jsx'
 import SubmitButton from '../../components/forms/SubmitButton.jsx'
 import { initials } from '../../components/layout/AppLayout.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
+import { useToast } from '../../context/ToastContext.jsx'
 import useForm from '../../hooks/useForm.js'
 import usePageTitle from '../../hooks/usePageTitle.js'
+import { phoneError } from '../../utils/phone.js'
 import './profile.css'
 
 const dateFormat = new Intl.DateTimeFormat('en-KE', { dateStyle: 'long' })
@@ -16,31 +17,40 @@ const dateTimeFormat = new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium', t
 
 function PersonalDetailsForm() {
   const { user, setUser } = useAuth()
-  const [saved, setSaved] = useState(false)
+  const toast = useToast()
   const form = useForm({
     first_name: user.first_name,
     last_name: user.last_name,
-    phone_number: user.phone_number,
+    phone_number: user.phone_number ?? '',
+    role: user.role,
   })
+  // Accounts from before roles existed choose one here, once.
+  const choosingRole = !user.role
   const { values, fieldErrors } = form
+  const handleChange = form.handleChange
 
-  const handleChange = (e) => {
-    setSaved(false)
-    form.handleChange(e)
-  }
-
-  const onSubmit = form.submit(async (data) => {
-    const updated = await updateProfile(data)
+  const onSubmit = form.submit(async ({ role, ...details }) => {
+    // Only send the role while it is still unset; the server refuses changes anyway.
+    const updated = await updateProfile(choosingRole && role ? { ...details, role } : details)
     setUser(updated)
-    setSaved(true)
+    // Only reached when the server accepted the change; errors stay on the page.
+    toast.success('Your details have been saved.')
+  }, (data) => {
+    const errors = {}
+    const phone = phoneError(data.phone_number)
+    if (phone) errors.phone_number = phone
+    return errors
   })
 
   return (
     <section className="sd-card sd-panel" aria-labelledby="details-title">
       <h2 id="details-title" className="sd-panel-title">Personal details</h2>
-      {saved && <FormAlert type="success">Your details have been saved.</FormAlert>}
       <FormAlert>{form.formError}</FormAlert>
       <form onSubmit={onSubmit} noValidate>
+        {choosingRole && (
+          <RolePicker value={values.role} onChange={handleChange} error={fieldErrors.role}
+            legend="Choose your role (you can only do this once)" />
+        )}
         <div className="row g-3">
           <div className="col-sm-6">
             <FormField label="First name" name="first_name" autoComplete="given-name" required
@@ -53,8 +63,8 @@ function PersonalDetailsForm() {
         </div>
         <FormField label="Email address" name="email" type="email" value={user.email} readOnly
           help="Email changes need verification and will be available later." />
-        <FormField label="Phone number" name="phone_number" type="tel" autoComplete="tel" optional
-          placeholder="+254712345678"
+        <FormField label="Phone number" name="phone_number" type="tel" autoComplete="tel" required
+          inputMode="tel" placeholder="0712 345 678"
           value={values.phone_number} onChange={handleChange} error={fieldErrors.phone_number} />
         <SubmitButton loading={form.submitting} loadingText="Saving…">Save changes</SubmitButton>
       </form>
@@ -63,7 +73,7 @@ function PersonalDetailsForm() {
 }
 
 function ChangePasswordForm() {
-  const [done, setDone] = useState(false)
+  const toast = useToast()
   const form = useForm({ current_password: '', new_password: '', confirm: '' })
   const { values, fieldErrors } = form
 
@@ -78,17 +88,16 @@ function ChangePasswordForm() {
   const onSubmit = form.submit(async (v) => {
     await changePassword(v.current_password, v.new_password)
     form.setValues({ current_password: '', new_password: '', confirm: '' })
-    setDone(true)
+    toast.success('Your password has been changed.')
   }, validate)
 
   return (
     <section className="sd-card sd-panel" aria-labelledby="password-title">
       <h2 id="password-title" className="sd-panel-title">Change password</h2>
-      {done && <FormAlert type="success">Your password has been changed.</FormAlert>}
       <FormAlert>{form.formError}</FormAlert>
       <form onSubmit={onSubmit} noValidate>
         <PasswordField label="Current password" name="current_password" autoComplete="current-password" required
-          value={values.current_password} onChange={(e) => { setDone(false); form.handleChange(e) }}
+          value={values.current_password} onChange={form.handleChange}
           error={fieldErrors.current_password} />
         <PasswordField label="New password" name="new_password" autoComplete="new-password" required
           value={values.new_password} onChange={form.handleChange} error={fieldErrors.new_password} />
@@ -128,6 +137,10 @@ export default function ProfilePage() {
               <div>
                 <dt>Last login</dt>
                 <dd>{user.last_login ? dateTimeFormat.format(new Date(user.last_login)) : '—'}</dd>
+              </div>
+              <div>
+                <dt>Role</dt>
+                <dd>{user.role_label || 'Not chosen yet'}</dd>
               </div>
               <div>
                 <dt>Phone</dt>

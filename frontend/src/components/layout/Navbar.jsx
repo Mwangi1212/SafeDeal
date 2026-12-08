@@ -57,7 +57,7 @@ export default function Navbar() {
               </Link>
             ) : (
               <>
-                <Link to="/login" className="btn btn-on-navy">Log in</Link>
+                <Link to="/login" className="btn btn-on-dark">Log in</Link>
                 <Link to="/register" className="btn btn-primary">Get Started</Link>
               </>
             )}

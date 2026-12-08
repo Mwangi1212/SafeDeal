@@ -1,3 +1,5 @@
+import Reveal from '../ui/Reveal.jsx'
+
 /**
  * The four-step SafeDeal process. Shared by the landing page (compact) and
  * the How It Works page (with details).
@@ -49,7 +51,7 @@ export default function ProcessSteps({ detailed = false }) {
   return (
     <ol className={`sd-steps ${detailed ? 'sd-steps--detailed' : ''}`}>
       {PROCESS_STEPS.map((step, index) => (
-        <li key={step.title} className="sd-step">
+        <Reveal as="li" key={step.title} className="sd-step" delay={index}>
           <div className="sd-step-marker">
             <span className="sd-step-icon"><i className={`bi bi-${step.icon}`} aria-hidden="true" /></span>
             <span className="sd-step-number">Step {index + 1}</span>
@@ -63,7 +65,7 @@ export default function ProcessSteps({ detailed = false }) {
               ))}
             </ul>
           )}
-        </li>
+        </Reveal>
       ))}
     </ol>
   )

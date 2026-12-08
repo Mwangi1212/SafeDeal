@@ -29,10 +29,11 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
       <main id="main-content" className="sd-auth-main">
         <div className="sd-auth-panel">
           <div className="sd-auth-mobile-logo"><Logo /></div>
-          <h1 className="sd-auth-title">{title}</h1>
-          {subtitle && <p className="sd-auth-subtitle">{subtitle}</p>}
-          {children}
-          {footer && <div className="sd-auth-footer">{footer}</div>}
+          {/* Title, subtitle and form slide in one after another (sd-enter in theme.css). */}
+          <h1 className="sd-auth-title sd-enter" style={{ '--sd-delay': 0 }}>{title}</h1>
+          {subtitle && <p className="sd-auth-subtitle sd-enter" style={{ '--sd-delay': 1 }}>{subtitle}</p>}
+          <div className="sd-enter" style={{ '--sd-delay': 2 }}>{children}</div>
+          {footer && <div className="sd-auth-footer sd-enter" style={{ '--sd-delay': 3 }}>{footer}</div>}
         </div>
       </main>
     </div>

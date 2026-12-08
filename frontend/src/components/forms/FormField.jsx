@@ -11,6 +11,7 @@ export default function FormField({
   name,
   type = 'text',
   error,
+  valid = false,
   help,
   optional = false,
   className = '',
@@ -27,7 +28,7 @@ export default function FormField({
       id={id}
       name={name}
       type={type}
-      className={`form-control ${error ? 'is-invalid' : ''}`}
+      className={`form-control ${error ? 'is-invalid' : valid ? 'is-valid' : ''}`}
       aria-invalid={error ? true : undefined}
       aria-describedby={describedBy}
       {...inputProps}
@@ -41,7 +42,13 @@ export default function FormField({
         {optional && <span className="sd-field-optional"> (optional)</span>}
       </label>
       {/* `children` lets wrappers (e.g. PasswordField) decorate the input. */}
-      {children ? children(input) : input}
+      <div className="sd-field-control">
+        {children ? children(input) : input}
+        {/* Tick for a field that passed the live check. Screen readers hear "looks good". */}
+        {valid && !error && (
+          <span className="sd-field-ok"><i className="bi bi-check-circle-fill" aria-hidden="true" /><span className="visually-hidden">Looks good</span></span>
+        )}
+      </div>
       {error && <div id={errorId} className="sd-field-error"><i className="bi bi-exclamation-circle" aria-hidden="true" /> {error}</div>}
       {help && <div id={helpId} className="sd-field-help">{help}</div>}
     </div>

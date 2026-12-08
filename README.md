@@ -91,6 +91,75 @@ cd frontend && npm run build && cd ..
 
 Open http://localhost:8000 — Django serves the API and the React app together.
 
+## Sending real email
+
+SafeDeal emails sign-in codes, sign-up verification codes and password-reset
+links. By default these are **not sent**: Django's console backend prints
+each email in the `runserver` terminal, which is enough for development.
+Copy the code from there.
+
+To send real email, point Django at an SMTP service. Nothing in the code
+changes — only environment variables (`config/settings.py` reads them).
+
+### 1. Choose a provider
+
+Any service that offers **SMTP** works: transactional email services (for
+example Brevo, Mailgun, Amazon SES, Postmark or Resend) or, for testing only,
+a personal Gmail account with an
+[app password](https://support.google.com/accounts/answer/185833).
+Compare current prices, sending limits and where each provider stores data
+before choosing. A personal mailbox is fine to try things out, but not for
+real users: it has low daily limits and codes may land in spam.
+
+### 2. Set the variables
+
+In `.env` locally, or in the Render service's environment variables:
+
+| Variable | Example | Notes |
+|----------|---------|-------|
+| `EMAIL_BACKEND` | `django.core.mail.backends.smtp.EmailBackend` | Switches from console to real sending |
+| `EMAIL_HOST` | `smtp.your-provider.com` | From the provider's SMTP settings page |
+| `EMAIL_PORT` | `587` | Use 587 with TLS (port 465 / SSL is not configured) |
+| `EMAIL_USE_TLS` | `True` | |
+| `EMAIL_HOST_USER` | from the provider | Often an SMTP login or `apikey`, not your email |
+| `EMAIL_HOST_PASSWORD` | from the provider | An SMTP key or app password — **never** commit it |
+| `DEFAULT_FROM_EMAIL` | `SafeDeal <no-reply@yourdomain.co.ke>` | Must be an address or domain the provider has verified |
+
+Restart Django after changing `.env`.
+
+### 3. Send a test email
+
+```bash
+.venv/bin/python manage.py sendtestemail you@example.com
+```
+
+If it arrives, sign up with a real address and check the code arrives too.
+If it fails, the error in the terminal names the problem (wrong password,
+blocked port, unverified sender).
+
+### 4. Keep codes out of spam (before real users)
+
+Send from **your own domain**, not a free mailbox, and add the DNS records
+your provider gives you at your domain registrar:
+
+- **SPF** — lists the servers allowed to send for your domain.
+- **DKIM** — signs each email so inboxes can check it was not altered.
+- **DMARC** — tells inboxes what to do with mail that fails SPF/DKIM
+  (start with `p=none` to monitor).
+
+The provider's dashboard shows when each record is verified.
+
+### Things to know
+
+- If sending fails, the request fails with an error rather than pretending
+  a code was sent; a failed sign-up is undone completely, so the person can
+  simply try again. The cause is written to the server log.
+- Codes expire after 5 minutes, and you can ask for a new one after 60
+  seconds (see `OTP_*` in `config/settings.py`), so slow email delivery
+  shows up quickly.
+- Email addresses are personal data: the provider processes them on
+  SafeDeal's behalf, so check its data-processing terms.
+
 ## Deployment (Render)
 
 The repository deploys as a single Docker image (`Dockerfile`): stage one

@@ -10,13 +10,15 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path, re_path
 
-from .views import spa
+from .views import admin_login, spa
 
 api_patterns = [
     path("", include("apps.accounts.urls")),
 ]
 
 urlpatterns = [
+    # Must come before admin.site.urls so it wins over the admin's own login.
+    path("admin/login/", admin_login, name="admin-login"),
     path("admin/", admin.site.urls),
     path("api/", include(api_patterns)),
 ]

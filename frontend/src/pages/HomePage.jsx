@@ -1,11 +1,16 @@
 import { Link } from 'react-router-dom'
 
+import { LogoMark } from '../components/brand/Logo.jsx'
 import FinalCta from '../components/landing/FinalCta.jsx'
 import HeroVisual from '../components/landing/HeroVisual.jsx'
 import ProcessSteps from '../components/landing/ProcessSteps.jsx'
+import Reveal from '../components/ui/Reveal.jsx'
 import SectionHeader from '../components/ui/SectionHeader.jsx'
 import usePageTitle from '../hooks/usePageTitle.js'
 import './landing.css'
+
+// "Safe" in espresso, "Deal" in orange, like the logo.
+const BRAND_LETTERS = 'SafeDeal'.split('')
 
 const TRUST_HIGHLIGHTS = [
   {
@@ -86,27 +91,42 @@ export default function HomePage() {
         <div className="container">
           <div className="row align-items-center g-5">
             <div className="col-lg-6">
-              <span className="sd-eyebrow">
+              {/* The brand moment: the logo rings draw themselves, then the
+                  name appears letter by letter. Screen readers get the plain
+                  word once (visually-hidden) instead of eight separate letters. */}
+              <div className="sd-hero-brand sd-enter" style={{ '--sd-delay': 0 }}>
+                <LogoMark size={52} />
+                <span className="sd-hero-brand-word" aria-hidden="true">
+                  {BRAND_LETTERS.map((letter, i) => (
+                    <span key={i} className={i >= 4 ? 'is-accent' : ''} style={{ '--sd-i': i }}>{letter}</span>
+                  ))}
+                </span>
+                <span className="visually-hidden">SafeDeal</span>
+              </div>
+
+              <span className="sd-eyebrow sd-enter" style={{ '--sd-delay': 1 }}>
                 <i className="bi bi-shield-check" aria-hidden="true" /> Transaction protection for online deals
               </span>
-              <h1 id="hero-title" className="sd-hero-title">Buy and Sell Online With Confidence.</h1>
-              <p className="sd-hero-text">
+              <h1 id="hero-title" className="sd-hero-title sd-enter" style={{ '--sd-delay': 2 }}>
+                Buy and Sell Online With Confidence.
+              </h1>
+              <p className="sd-hero-text sd-enter" style={{ '--sd-delay': 3 }}>
                 Your money stays protected until your deal is done. SafeDeal helps buyers and sellers
                 transact with confidence, transparency and accountability.
               </p>
-              <div className="sd-hero-actions">
-                <Link to="/register" className="btn btn-primary btn-lg">
-                  Start a Safe Transaction <i className="bi bi-arrow-right ms-1" aria-hidden="true" />
+              <div className="sd-hero-actions sd-enter" style={{ '--sd-delay': 4 }}>
+                <Link to="/register" className="btn btn-primary btn-lg sd-btn-animated">
+                  Start a Safe Transaction <i className="bi bi-arrow-right ms-1 sd-btn-arrow" aria-hidden="true" />
                 </Link>
-                <a href="#how-it-works" className="btn btn-outline-primary btn-lg">How It Works</a>
+                <a href="#how-it-works" className="btn btn-outline-primary btn-lg sd-btn-animated">How It Works</a>
               </div>
-              <ul className="sd-hero-points">
+              <ul className="sd-hero-points sd-enter" style={{ '--sd-delay': 5 }}>
                 <li><i className="bi bi-check-circle-fill" aria-hidden="true" /> Paid only on confirmation</li>
                 <li><i className="bi bi-check-circle-fill" aria-hidden="true" /> Every step recorded</li>
                 <li><i className="bi bi-check-circle-fill" aria-hidden="true" /> Fair dispute process</li>
               </ul>
             </div>
-            <div className="col-lg-6">
+            <div className="col-lg-6 sd-enter" style={{ '--sd-delay': 3 }}>
               <HeroVisual />
             </div>
           </div>
@@ -121,14 +141,14 @@ export default function HomePage() {
             somewhere else.
           </SectionHeader>
           <div className="row g-4">
-            {TRUST_HIGHLIGHTS.map((item) => (
-              <div key={item.title} className="col-sm-6 col-lg-3">
+            {TRUST_HIGHLIGHTS.map((item, i) => (
+              <Reveal key={item.title} className="col-sm-6 col-lg-3" delay={i}>
                 <article className="sd-card sd-feature h-100">
                   <span className="sd-icon-tile"><i className={`bi bi-${item.icon}`} aria-hidden="true" /></span>
                   <h3>{item.title}</h3>
                   <p>{item.text}</p>
                 </article>
-              </div>
+              </Reveal>
             ))}
           </div>
         </div>
@@ -159,8 +179,8 @@ export default function HomePage() {
             {[
               { key: 'buyers', title: 'For buyers', icon: 'bag-check', tone: '' },
               { key: 'sellers', title: 'For sellers', icon: 'shop', tone: 'is-green' },
-            ].map((side) => (
-              <div key={side.key} className="col-md-6">
+            ].map((side, i) => (
+              <Reveal key={side.key} className="col-md-6" delay={i}>
                 <article className="sd-card sd-benefit h-100">
                   <div className="sd-benefit-head">
                     <span className={`sd-icon-tile ${side.tone}`}><i className={`bi bi-${side.icon}`} aria-hidden="true" /></span>
@@ -172,14 +192,14 @@ export default function HomePage() {
                     ))}
                   </ul>
                 </article>
-              </div>
+              </Reveal>
             ))}
           </div>
         </div>
       </section>
 
       {/* -------------------------------------------------- Why SafeDeal */}
-      <section className="sd-section sd-section-mint" aria-labelledby="why-title">
+      <section className="sd-section sd-section-beige" aria-labelledby="why-title">
         <div className="container">
           <div className="row g-4 g-lg-5">
             <div className="col-lg-5">
@@ -187,22 +207,24 @@ export default function HomePage() {
                 Buying from someone you met on social media or a classifieds site usually means one side
                 has to take a risk first. SafeDeal removes that risk.
               </SectionHeader>
+              <Reveal delay={1}>
               <p className="sd-platforms-label">Arranged your deal on</p>
               <ul className="sd-platforms">
                 {PLATFORMS.map((p) => <li key={p}>{p}</li>)}
               </ul>
               <p className="sd-platforms-note">…or anywhere else? Close it safely on SafeDeal.</p>
+              </Reveal>
             </div>
             <div className="col-lg-7">
               <ul className="sd-problems">
-                {PROBLEMS.map((item) => (
-                  <li key={item.problem} className="sd-card sd-problem">
+                {PROBLEMS.map((item, i) => (
+                  <Reveal as="li" key={item.problem} className="sd-card sd-problem" delay={i}>
                     <span className="sd-icon-tile is-amber"><i className={`bi bi-${item.icon}`} aria-hidden="true" /></span>
                     <div>
                       <h3>{item.problem}</h3>
                       <p>{item.answer}</p>
                     </div>
-                  </li>
+                  </Reveal>
                 ))}
               </ul>
             </div>

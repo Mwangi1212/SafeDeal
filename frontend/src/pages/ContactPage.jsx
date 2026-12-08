@@ -1,3 +1,4 @@
+import Reveal from '../components/ui/Reveal.jsx'
 import SectionHeader from '../components/ui/SectionHeader.jsx'
 import usePageTitle from '../hooks/usePageTitle.js'
 import './landing.css'
@@ -40,15 +41,15 @@ export default function ContactPage() {
       <section className="sd-section">
         <div className="container">
           <div className="row g-4 mb-5">
-            {CHANNELS.map((c) => (
-              <div key={c.title} className="col-md-4">
+            {CHANNELS.map((c, i) => (
+              <Reveal key={c.title} className="col-md-4" delay={i}>
                 <article className="sd-card sd-feature h-100">
                   <span className="sd-icon-tile"><i className={`bi bi-${c.icon}`} aria-hidden="true" /></span>
                   <h3>{c.title}</h3>
                   <p className="fw-semibold text-body mb-1">{c.value}</p>
                   <p>{c.note}</p>
                 </article>
-              </div>
+              </Reveal>
             ))}
           </div>
 

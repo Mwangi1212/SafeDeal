@@ -20,13 +20,15 @@ class InvalidResetLink(Exception):
     """The password-reset link is malformed, expired or already used."""
 
 
-def register_user(*, email, password, first_name, last_name, phone_number=""):
+def register_user(*, email, password, first_name, last_name, phone_number, role):
+    """Create an account. Phone (already in E.164 form) and role are required."""
     return User.objects.create_user(
         email=email,
         password=password,
         first_name=first_name,
         last_name=last_name,
-        phone_number=phone_number or "",
+        phone_number=phone_number,
+        role=role,
     )
 
 

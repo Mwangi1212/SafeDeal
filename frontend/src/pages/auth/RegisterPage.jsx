@@ -3,20 +3,38 @@ import { Link, useNavigate } from 'react-router-dom'
 import FormAlert from '../../components/forms/FormAlert.jsx'
 import FormField, { PasswordField } from '../../components/forms/FormField.jsx'
 import PasswordRules from '../../components/forms/PasswordRules.jsx'
+import PasswordStrength from '../../components/forms/PasswordStrength.jsx'
+import RolePicker from '../../components/forms/RolePicker.jsx'
+import StepIndicator, { SIGNUP_STEPS } from '../../components/forms/StepIndicator.jsx'
 import SubmitButton from '../../components/forms/SubmitButton.jsx'
 import AuthLayout from '../../components/layout/AuthLayout.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
 import useForm from '../../hooks/useForm.js'
 import usePageTitle from '../../hooks/usePageTitle.js'
+import { phoneError } from '../../utils/phone.js'
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/**
+ * Checks run in the browser while typing, for quick feedback. The server runs
+ * its own (stricter) checks on submit: duplicate email/phone, common
+ * passwords, passwords too similar to your name…
+ * Defined outside the component so it is the same function on every render.
+ */
 function validate(values) {
-  const errors = {}
-  if (!values.first_name.trim()) errors.first_name = 'Enter your first name.'
-  if (!values.last_name.trim()) errors.last_name = 'Enter your last name.'
-  if (!values.email.trim()) errors.email = 'Enter your email address.'
-  if (values.password.length < 10) errors.password = 'Use at least 10 characters.'
-  if (values.password !== values.password_confirm) errors.password_confirm = 'Passwords do not match.'
-  return errors
+  return {
+    role: values.role ? '' : 'Choose how you will use SafeDeal.',
+    first_name: values.first_name.trim() ? '' : 'Enter your first name.',
+    last_name: values.last_name.trim() ? '' : 'Enter your last name.',
+    email: !values.email.trim()
+      ? 'Enter your email address.'
+      : EMAIL.test(values.email.trim()) ? '' : 'Enter a valid email address, e.g. name@example.com.',
+    phone_number: phoneError(values.phone_number),
+    password: values.password.length >= 10 ? '' : 'Use at least 10 characters.',
+    password_confirm: !values.password_confirm
+      ? 'Type your password again.'
+      : values.password === values.password_confirm ? '' : 'Passwords do not match.',
+  }
 }
 
 export default function RegisterPage() {
@@ -24,48 +42,62 @@ export default function RegisterPage() {
   const { register } = useAuth()
   const navigate = useNavigate()
   const form = useForm({
+    role: '',
     first_name: '',
     last_name: '',
     email: '',
     phone_number: '',
     password: '',
     password_confirm: '',
+  }, { validate })
+  const { values, fieldErrors, handleChange, handleBlur, isValid } = form
+
+  // Shared props for each text field: value, live checks, error and tick.
+  const field = (name) => ({
+    name,
+    value: values[name],
+    onChange: handleChange,
+    onBlur: handleBlur,
+    error: fieldErrors[name],
+    valid: isValid(name),
   })
-  const { values, fieldErrors, handleChange } = form
 
   const onSubmit = form.submit(async (data) => {
-    await register(data)
-    navigate('/dashboard', { replace: true, state: { welcome: true } })
-  }, validate)
+    await register(data) // account created; a code has been emailed
+    navigate('/verify')
+  })
 
   return (
     <AuthLayout
       title="Create your account"
-      subtitle="One account lets you buy and sell safely."
+      subtitle="Tell us who you are and how you will use SafeDeal."
       footer={<>Already have an account? <Link to="/login">Log in</Link></>}
     >
+      <StepIndicator steps={SIGNUP_STEPS} current={0} />
       <FormAlert>{form.formError}</FormAlert>
 
       <form onSubmit={onSubmit} noValidate>
+        <RolePicker value={values.role} onChange={handleChange} error={fieldErrors.role} />
         <div className="sd-auth-row">
-          <FormField label="First name" name="first_name" autoComplete="given-name" required autoFocus
-            value={values.first_name} onChange={handleChange} error={fieldErrors.first_name} />
-          <FormField label="Last name" name="last_name" autoComplete="family-name" required
-            value={values.last_name} onChange={handleChange} error={fieldErrors.last_name} />
+          <FormField label="First name" autoComplete="given-name" required {...field('first_name')} />
+          <FormField label="Last name" autoComplete="family-name" required {...field('last_name')} />
         </div>
-        <FormField label="Email address" name="email" type="email" autoComplete="email" required
-          value={values.email} onChange={handleChange} error={fieldErrors.email} />
-        <FormField label="Phone number" name="phone_number" type="tel" autoComplete="tel" optional
-          placeholder="+254712345678" help="Used for transaction updates. Include your country code."
-          value={values.phone_number} onChange={handleChange} error={fieldErrors.phone_number} />
-        <PasswordField label="Password" name="password" autoComplete="new-password" required
-          value={values.password} onChange={handleChange} error={fieldErrors.password} />
-        <PasswordField label="Confirm password" name="password_confirm" autoComplete="new-password" required
-          value={values.password_confirm} onChange={handleChange} error={fieldErrors.password_confirm} />
+        <FormField label="Email address" type="email" autoComplete="email" required
+          help="We send a code here to confirm it is yours." {...field('email')} />
+        <FormField label="Phone number" type="tel" autoComplete="tel" required
+          inputMode="tel" placeholder="0712 345 678"
+          help="Kenyan numbers can start with 07 or 01. Outside Kenya, start with + and your country code."
+          {...field('phone_number')} />
+        <PasswordField label="Password" autoComplete="new-password" required {...field('password')} />
+        <PasswordStrength
+          password={values.password}
+          personal={[values.first_name, values.last_name, values.email]}
+        />
+        <PasswordField label="Confirm password" autoComplete="new-password" required {...field('password_confirm')} />
         <PasswordRules password={values.password} confirm={values.password_confirm} />
 
-        <SubmitButton loading={form.submitting} loadingText="Creating account…" className="btn-lg w-100">
-          Create account
+        <SubmitButton loading={form.submitting} loadingText="Creating your account…" className="btn-lg w-100 sd-btn-animated">
+          Create account <i className="bi bi-arrow-right ms-1 sd-btn-arrow" aria-hidden="true" />
         </SubmitButton>
         <p className="sd-auth-legal">
           By creating an account you agree to our <Link to="/terms">Terms of Service</Link> and{' '}

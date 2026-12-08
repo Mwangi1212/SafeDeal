@@ -1,4 +1,5 @@
 import FinalCta from '../components/landing/FinalCta.jsx'
+import Reveal from '../components/ui/Reveal.jsx'
 import SectionHeader from '../components/ui/SectionHeader.jsx'
 import usePageTitle from '../hooks/usePageTitle.js'
 import './landing.css'
@@ -64,14 +65,14 @@ export default function AboutPage() {
         <div className="container">
           <SectionHeader id="values-title" eyebrow="What we stand for" title="Our principles" />
           <div className="row g-4">
-            {VALUES.map((v) => (
-              <div key={v.title} className="col-sm-6 col-lg-3">
+            {VALUES.map((v, i) => (
+              <Reveal key={v.title} className="col-sm-6 col-lg-3" delay={i}>
                 <article className="sd-card sd-feature h-100">
                   <span className="sd-icon-tile"><i className={`bi bi-${v.icon}`} aria-hidden="true" /></span>
                   <h3>{v.title}</h3>
                   <p>{v.text}</p>
                 </article>
-              </div>
+              </Reveal>
             ))}
           </div>
         </div>

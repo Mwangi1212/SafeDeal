@@ -179,6 +179,9 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "auth": "10/min",
         "password_reset": "5/hour",
+        # Entering / resending emailed codes, per client IP. The per-code and
+        # per-account limits in apps/accounts/otp.py apply on top of this.
+        "otp": "10/min",
     },
 }
 
@@ -196,9 +199,23 @@ SITE_URL = env("SITE_URL", "http://localhost:5173").rstrip("/")
 CSRF_TRUSTED_ORIGINS = [SITE_URL] + [
     o.strip() for o in env("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()
 ]
+# "localhost" and "127.0.0.1" are the same machine, but browsers treat them as
+# different origins. In development, trust both spellings so the app works
+# whichever address is typed. (Production uses a real domain, so this is skipped.)
+if DEBUG and "//localhost" in SITE_URL:
+    CSRF_TRUSTED_ORIGINS.append(SITE_URL.replace("//localhost", "//127.0.0.1"))
 
 # Password-reset links expire after one hour.
 PASSWORD_RESET_TIMEOUT = 60 * 60
+
+# Emailed one-time codes (sign-up verification and every sign-in).
+OTP_CODE_TTL_SECONDS = 5 * 60          # a code works for 5 minutes…
+OTP_MAX_ATTEMPTS = 5                   # …and dies after 5 wrong guesses
+OTP_RESEND_COOLDOWN_SECONDS = 60       # wait this long before asking for another
+OTP_MAX_CODES_PER_HOUR = 6             # stops email-bombing an inbox
+OTP_LOCKOUT_FAILED_CODES = 3           # this many codes killed by wrong guesses…
+OTP_LOCKOUT_SECONDS = 15 * 60          # …within 15 minutes locks codes for 15 minutes
+OTP_PENDING_SECONDS = 15 * 60          # time to finish after the password / sign-up step
 
 # Development prints emails to the runserver console. Switch to SMTP (or a
 # provider) later by setting EMAIL_BACKEND and the EMAIL_* variables.
@@ -209,6 +226,10 @@ EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "SafeDeal <no-reply@safedeal.example>")
+# Give up on an unresponsive mail server after 10 seconds instead of hanging
+# the request (and a server worker) indefinitely. The code-sending logic
+# then reports "could not send" honestly.
+EMAIL_TIMEOUT = int(env("EMAIL_TIMEOUT", "10"))
 
 # ---------------------------------------------------------------------------
 # Logging — write to stdout so the hosting platform's log viewer shows it.

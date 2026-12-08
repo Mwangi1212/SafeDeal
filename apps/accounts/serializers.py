@@ -7,25 +7,47 @@ adding extra keys to a request.
 """
 from django.contrib.auth import get_user_model, password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.validators import RegexValidator
 from rest_framework import serializers
+
+from .phone import normalize_phone
 
 User = get_user_model()
 
-phone_validator = RegexValidator(
-    regex=r"^\+?[0-9]{9,15}$",
-    message="Enter a valid phone number, e.g. +254712345678.",
-)
+# The roles a person can pick. "" (not chosen yet) is a database state, never a choice.
+ROLE_CHOICES = User.Role.choices
+
+
+def clean_phone(value, *, exclude_user=None):
+    """Normalise to E.164 and make sure no other account uses the number.
+
+    The duplicate check runs on the normalised number, so "0712 345 678" and
+    "+254712345678" count as the same phone. The database's unique rule backs
+    this up if two sign-ups race each other.
+    """
+    try:
+        phone = normalize_phone(value)
+    except DjangoValidationError as exc:
+        raise serializers.ValidationError(exc.messages)
+    taken = User.objects.filter(phone_number=phone)
+    if exclude_user is not None:
+        taken = taken.exclude(pk=exclude_user.pk)
+    if taken.exists():
+        raise serializers.ValidationError("An account with this phone number already exists.")
+    return phone
 
 
 class UserSerializer(serializers.ModelSerializer):
     """The signed-in user's account, as returned to the frontend."""
 
     full_name = serializers.CharField(source="get_full_name", read_only=True)
+    role_label = serializers.CharField(source="get_role_display", read_only=True)
 
     class Meta:
         model = User
-        fields = ["id", "email", "first_name", "last_name", "full_name", "phone_number", "date_joined", "last_login"]
+        fields = [
+            "id", "email", "first_name", "last_name", "full_name", "phone_number",
+            "role", "role_label", "date_joined", "last_login",
+        ]
         read_only_fields = fields
 
 
@@ -33,9 +55,19 @@ class RegisterSerializer(serializers.Serializer):
     first_name = serializers.CharField(max_length=150, trim_whitespace=True)
     last_name = serializers.CharField(max_length=150, trim_whitespace=True)
     email = serializers.EmailField()
-    phone_number = serializers.CharField(max_length=20, required=False, allow_blank=True, validators=[phone_validator])
+    # Mandatory: used to identify the account and, later, for SMS codes.
+    phone_number = serializers.CharField(max_length=30, error_messages={
+        "required": "Enter your phone number.", "blank": "Enter your phone number.",
+    })
+    role = serializers.ChoiceField(choices=ROLE_CHOICES, error_messages={
+        "required": "Choose how you will use SafeDeal.",
+        "invalid_choice": "Choose buyer, seller or agent.",
+    })
     password = serializers.CharField(write_only=True, trim_whitespace=False)
     password_confirm = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate_phone_number(self, value):
+        return clean_phone(value)
 
     def validate_email(self, value):
         email = value.strip().lower()
@@ -56,6 +88,14 @@ class RegisterSerializer(serializers.Serializer):
         return attrs
 
 
+class CodeSerializer(serializers.Serializer):
+    """The 6-digit emailed code. Spaces are allowed ("123 456")."""
+
+    code = serializers.CharField(max_length=12, trim_whitespace=True, error_messages={
+        "required": "Enter the 6-digit code.", "blank": "Enter the 6-digit code.",
+    })
+
+
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, trim_whitespace=False)
@@ -66,17 +106,34 @@ class LoginSerializer(serializers.Serializer):
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):
     """Fields a user may change about themselves. Email changes need a
-    verification flow, so email is deliberately not editable yet."""
+    verification flow, so email is deliberately not editable yet.
 
-    phone_number = serializers.CharField(max_length=20, required=False, allow_blank=True, validators=[phone_validator])
+    The role can be set here only while it is still empty (accounts from
+    before roles existed). Once chosen it is fixed: changes go through a
+    reviewed request, never through this endpoint."""
+
+    phone_number = serializers.CharField(max_length=30, error_messages={"blank": "Enter your phone number."})
+    role = serializers.ChoiceField(choices=ROLE_CHOICES, error_messages={
+        "invalid_choice": "Choose buyer, seller or agent.",
+    })
 
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "phone_number"]
+        fields = ["first_name", "last_name", "phone_number", "role"]
         extra_kwargs = {
             "first_name": {"required": True, "allow_blank": False},
             "last_name": {"required": True, "allow_blank": False},
         }
+
+    def validate_phone_number(self, value):
+        return clean_phone(value, exclude_user=self.instance)
+
+    def validate_role(self, value):
+        if self.instance.role and value != self.instance.role:
+            raise serializers.ValidationError(
+                "Your role is already set. Contact support if it needs to change."
+            )
+        return value
 
 
 class PasswordChangeSerializer(serializers.Serializer):

@@ -13,16 +13,23 @@ import api from '../api/client.js'
  *
  * status: 'loading' → checking the session
  *         'authenticated' | 'anonymous'
+ *
+ * pending: while someone is between "password accepted" (or "account
+ * created") and "code accepted", the details the code page needs: masked
+ * email, purpose, seconds until the code expires / can be resent. They are
+ * still 'anonymous' until verifyCode() succeeds.
  */
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [status, setStatus] = useState('loading')
+  const [pending, setPending] = useState(null)
 
   const applySession = useCallback((session) => {
     setUser(session.user)
     setStatus(session.is_authenticated ? 'authenticated' : 'anonymous')
+    setPending(session.pending_verification ?? null)
   }, [])
 
   const refreshSession = useCallback(async () => {
@@ -50,18 +57,40 @@ export function AuthProvider({ children }) {
     return () => api.interceptors.response.eject(id)
   }, [refreshSession])
 
+  // Step 1: password (or new account). Not signed in yet: a code is emailed.
   const login = useCallback(async (email, password) => {
-    const loggedIn = await authApi.login(email, password)
-    setUser(loggedIn)
-    setStatus('authenticated')
-    return loggedIn
+    const verification = await authApi.login(email, password)
+    setPending(verification)
+    return verification
   }, [])
 
   const register = useCallback(async (data) => {
-    const created = await authApi.register(data)
-    setUser(created)
+    const verification = await authApi.register(data)
+    setPending(verification)
+    return verification
+  }, [])
+
+  // Step 2: the emailed code. This is what really signs the user in.
+  const verifyCode = useCallback(async (code) => {
+    const signedIn = await authApi.verifyCode(code)
+    setUser(signedIn)
     setStatus('authenticated')
-    return created
+    setPending(null)
+    return signedIn
+  }, [])
+
+  const resendCode = useCallback(async () => {
+    const verification = await authApi.resendCode()
+    setPending(verification)
+    return verification
+  }, [])
+
+  const cancelVerification = useCallback(async () => {
+    try {
+      await authApi.cancelCode()
+    } finally {
+      setPending(null)
+    }
   }, [])
 
   const logout = useCallback(async () => {
@@ -77,14 +106,18 @@ export function AuthProvider({ children }) {
     () => ({
       user,
       status,
+      pending,
       isAuthenticated: status === 'authenticated',
       login,
       register,
+      verifyCode,
+      resendCode,
+      cancelVerification,
       logout,
       setUser,
       refreshSession,
     }),
-    [user, status, login, register, logout, refreshSession],
+    [user, status, pending, login, register, verifyCode, resendCode, cancelVerification, logout, refreshSession],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

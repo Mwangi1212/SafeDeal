@@ -11,14 +11,21 @@
   letter-spacing: -0.03em;
 }
 
-/* On light backgrounds */
-.sd-logo--dark .sd-logo-word { color: var(--sd-navy); }
-.sd-logo--dark .sd-logo-word-accent { color: var(--sd-teal); }
-.sd-logo-mark--dark .sd-logo-shield { fill: var(--sd-navy); }
-.sd-logo-mark--dark .sd-logo-check { stroke: var(--sd-teal-light); }
+/* ---- Symbol: two linked rings ----------------------------------------
+ * The first ring (buyer) is the neutral colour of the background it sits on;
+ * the second ring (seller) is always burnt orange. Rings are outlines, so
+ * they are coloured with `stroke`, not `fill`. */
+.sd-logo-ring { fill: none; }
+.sd-logo-ring--accent { stroke: var(--sd-orange); }
 
-/* On navy backgrounds */
+/* On light backgrounds: espresso ring and "Safe", burnt-orange ring and "Deal".
+ * The wordmark is large bold text, so the exact brand orange is readable here
+ * (large text needs 3:1; this is 3.5:1 on ivory). */
+.sd-logo--dark .sd-logo-word { color: var(--sd-espresso); }
+.sd-logo--dark .sd-logo-word-accent { color: var(--sd-orange); }
+.sd-logo-mark--dark .sd-logo-ring--base { stroke: var(--sd-espresso); }
+
+/* On espresso backgrounds (navbar, sidebar, footer): white ring and "Safe". */
 .sd-logo--light .sd-logo-word { color: var(--sd-white); }
-.sd-logo--light .sd-logo-word-accent { color: var(--sd-teal-light); }
-.sd-logo-mark--light .sd-logo-shield { fill: var(--sd-teal); }
-.sd-logo-mark--light .sd-logo-check { stroke: var(--sd-white); }
+.sd-logo--light .sd-logo-word-accent { color: var(--sd-orange-light); }
+.sd-logo-mark--light .sd-logo-ring--base { stroke: var(--sd-white); }

@@ -1,0 +1,12 @@
+{% autoescape off %}{% comment %}Plain-text email: HTML escaping is off, or quotes would show as &quot;.{% endcomment %}Hello {{ user.first_name|default:"there" }},
+
+{{ intro }}
+
+    {{ code }}
+
+The code works once and expires in {{ valid_minutes }} minutes. SafeDeal will never ask you for this code by phone, SMS or chat.
+
+{{ not_you }}
+
+— The SafeDeal team
+{% endautoescape %}

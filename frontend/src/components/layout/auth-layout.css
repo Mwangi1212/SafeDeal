@@ -11,10 +11,12 @@
   justify-content: space-between;
   gap: 2rem;
   padding: 2.5rem 3rem;
+  /* A soft cocoa glow behind the bottom corner adds depth without a loud gradient.
+   * At 35% the muted note text over it still measures 4.8:1. */
   background:
-    radial-gradient(circle at 15% 85%, rgba(8, 127, 140, 0.35) 0, transparent 50%),
-    var(--sd-navy);
-  color: var(--sd-on-navy-muted);
+    radial-gradient(circle at 15% 85%, color-mix(in srgb, var(--sd-cocoa) 35%, transparent) 0, transparent 50%),
+    var(--sd-espresso);
+  color: var(--sd-on-dark-muted);
 }
 .sd-auth-brand h2 { color: var(--sd-white); font-size: clamp(1.6rem, 2.4vw, 2.1rem); max-width: 420px; margin-bottom: 2rem; }
 .sd-auth-brand ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
@@ -26,8 +28,8 @@
   height: 40px;
   flex-shrink: 0;
   border-radius: var(--sd-radius-sm);
-  background: var(--sd-navy-700);
-  color: var(--sd-teal-light);
+  background: var(--sd-espresso-700);
+  color: var(--sd-orange-light);
   font-size: 1.1rem;
 }
 .sd-auth-brand-note { font-size: 0.85rem; margin: 0; display: flex; gap: 0.4rem; }
@@ -38,7 +40,7 @@
   align-items: center;
   justify-content: center;
   padding: 2.5rem 1.25rem;
-  background: var(--sd-cloud);
+  background: var(--sd-ivory);
 }
 .sd-auth-main:focus { outline: none; }
 .sd-auth-panel { width: 100%; max-width: 460px; }
@@ -61,3 +63,18 @@
 @media (max-width: 479.98px) {
   .sd-auth-row { grid-template-columns: 1fr; }
 }
+
+/* ---- Code entry (VerifyCodePage) ---------------------------------------- */
+.sd-code-email { color: var(--sd-espresso); }
+.sd-code-input {
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.5em;
+  text-align: center;
+  padding-left: 1.4rem; /* letter-spacing adds space after the last digit; balance it */
+}
+.sd-code-input::placeholder { color: var(--sd-border-strong); letter-spacing: 0.5em; }
+.sd-code-resend { margin-top: 1.25rem; text-align: center; font-size: 0.9rem; color: var(--sd-text-muted); }
+.sd-code-resend .btn-link { font-size: inherit; font-weight: 600; }
+.sd-code-resend .btn-link:disabled { color: var(--sd-text-muted); opacity: 1; }

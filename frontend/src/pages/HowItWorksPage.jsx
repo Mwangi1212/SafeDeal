@@ -1,5 +1,6 @@
 import FinalCta from '../components/landing/FinalCta.jsx'
 import ProcessSteps from '../components/landing/ProcessSteps.jsx'
+import Reveal from '../components/ui/Reveal.jsx'
 import SectionHeader from '../components/ui/SectionHeader.jsx'
 import StatusBadge from '../components/ui/StatusBadge.jsx'
 import usePageTitle from '../hooks/usePageTitle.js'
@@ -77,14 +78,14 @@ export default function HowItWorksPage() {
         <div className="container">
           <SectionHeader id="safeguards-title" eyebrow="Safeguards" title="When things don't go to plan" />
           <div className="row g-4">
-            {SAFEGUARDS.map((s) => (
-              <div key={s.title} className="col-md-4">
+            {SAFEGUARDS.map((s, i) => (
+              <Reveal key={s.title} className="col-md-4" delay={i}>
                 <article className="sd-card sd-feature h-100">
-                  <span className="sd-icon-tile is-navy"><i className={`bi bi-${s.icon}`} aria-hidden="true" /></span>
+                  <span className="sd-icon-tile is-espresso"><i className={`bi bi-${s.icon}`} aria-hidden="true" /></span>
                   <h3>{s.title}</h3>
                   <p>{s.text}</p>
                 </article>
-              </div>
+              </Reveal>
             ))}
           </div>
           <div className="sd-callout mt-5">

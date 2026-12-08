@@ -10,6 +10,7 @@ import ForgotPasswordPage from './pages/auth/ForgotPasswordPage.jsx'
 import LoginPage from './pages/auth/LoginPage.jsx'
 import RegisterPage from './pages/auth/RegisterPage.jsx'
 import ResetPasswordPage from './pages/auth/ResetPasswordPage.jsx'
+import VerifyCodePage from './pages/auth/VerifyCodePage.jsx'
 import ContactPage from './pages/ContactPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import HowItWorksPage from './pages/HowItWorksPage.jsx'
@@ -37,6 +38,8 @@ export default function App() {
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        {/* Step 2 of sign-in / sign-up: the emailed code */}
+        <Route path="verify" element={<VerifyCodePage />} />
       </Route>
       {/* Reachable from an email link whether or not you are signed in */}
       <Route path="reset-password/:uid/:token" element={<ResetPasswordPage />} />

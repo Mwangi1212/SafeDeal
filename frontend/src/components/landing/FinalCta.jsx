@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
 
+import Reveal from '../ui/Reveal.jsx'
+
 /** Closing navy call-to-action band, reused at the bottom of public pages. */
 export default function FinalCta({
   title = 'Make Your Next Online Deal a Safer One.',
@@ -8,15 +10,15 @@ export default function FinalCta({
   return (
     <section className="sd-final-cta" aria-labelledby="final-cta-title">
       <div className="container">
-        <div className="sd-final-cta-inner">
+        <Reveal className="sd-final-cta-inner">
           <div>
             <h2 id="final-cta-title">{title}</h2>
             <p>{text}</p>
           </div>
-          <Link to="/register" className="btn btn-primary btn-lg">
-            Get Started <i className="bi bi-arrow-right ms-1" aria-hidden="true" />
+          <Link to="/register" className="btn btn-primary btn-lg sd-btn-animated">
+            Get Started <i className="bi bi-arrow-right ms-1 sd-btn-arrow" aria-hidden="true" />
           </Link>
-        </div>
+        </Reveal>
       </div>
     </section>
   )

@@ -5,6 +5,9 @@ Security notes
 --------------
 * Login uses Django sessions. `login()` rotates the session key, which
   prevents session-fixation attacks.
+* Signing in takes two steps: password, then a 6-digit code emailed to the
+  account (see otp.py). Sign-up likewise ends with an emailed code, which
+  proves the address. Nobody is signed in until a code has been accepted.
 * DRF normally skips CSRF checks for anonymous requests. Login, register and
   password-reset are anonymous by nature, so they are wrapped in
   `csrf_protect` to stop other websites from submitting them on a user's
@@ -15,6 +18,7 @@ Security notes
 """
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework import status
@@ -23,8 +27,9 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from . import services
+from . import otp, services
 from .serializers import (
+    CodeSerializer,
     LoginSerializer,
     PasswordChangeSerializer,
     PasswordResetConfirmSerializer,
@@ -67,7 +72,13 @@ class SessionView(APIView):
     def get(self, request):
         if request.user.is_authenticated:
             return Response({"is_authenticated": True, "user": UserSerializer(request.user).data})
-        return Response({"is_authenticated": False, "user": None})
+        # Halfway through sign-in/sign-up? Tell the code page what to show.
+        pending = otp.get_pending(request)
+        return Response({
+            "is_authenticated": False,
+            "user": None,
+            "pending_verification": otp.describe_pending(pending) if pending else None,
+        })
 
 
 class AnonymousAuthView(APIView):
@@ -82,7 +93,27 @@ class AnonymousAuthView(APIView):
         return super().dispatch(request, *args, **kwargs)
 
 
+def code_error_response(error):
+    """Turn an otp.CodeError into an API answer the frontend can show."""
+    if isinstance(error, otp.EmailNotSent):
+        code = status.HTTP_503_SERVICE_UNAVAILABLE
+    elif isinstance(error, (otp.Locked, otp.ResendTooSoon, otp.TooManyRequests)):
+        code = status.HTTP_429_TOO_MANY_REQUESTS
+    else:
+        code = status.HTTP_400_BAD_REQUEST
+    body = {"detail": error.message}
+    if error.retry_after:
+        body["retry_after"] = error.retry_after
+    return Response(body, status=code)
+
+
 class RegisterView(AnonymousAuthView):
+    """Create the account, then email a code to prove the address is theirs.
+
+    The new user is NOT signed in here. They are signed in by VerifyCodeView
+    once they type the code.
+    """
+
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -92,13 +123,26 @@ class RegisterView(AnonymousAuthView):
             password=data["password"],
             first_name=data["first_name"],
             last_name=data["last_name"],
-            phone_number=data.get("phone_number", ""),
+            phone_number=data["phone_number"],
+            role=data["role"],
         )
-        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-        return Response({"user": UserSerializer(user).data}, status=status.HTTP_201_CREATED)
+        try:
+            otp.issue_code(user, otp.Purpose.VERIFY_EMAIL)
+        except otp.CodeError as error:
+            # Could not email the code: undo the whole sign-up (the request
+            # runs in one database transaction) so they can simply try again.
+            transaction.set_rollback(True)
+            return code_error_response(error)
+        otp.start_pending(request, user, otp.Purpose.VERIFY_EMAIL)
+        return Response(
+            {"verification": otp.describe_pending(otp.Pending(user, otp.Purpose.VERIFY_EMAIL))},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class LoginView(AnonymousAuthView):
+    """Step 1 of 2: check the password, then email a sign-in code."""
+
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -113,8 +157,70 @@ class LoginView(AnonymousAuthView):
                 {"detail": "Invalid email or password."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        login(request, user)
-        return Response({"user": UserSerializer(user).data})
+        otp.start_pending(request, user, otp.Purpose.LOGIN)
+        try:
+            # Pressing "Log in" twice reuses the code already sent, if still valid.
+            otp.issue_code(user, otp.Purpose.LOGIN, reuse_recent=True)
+        except otp.CodeError as error:
+            otp.clear_pending(request)
+            return code_error_response(error)
+        pending = otp.Pending(user, otp.Purpose.LOGIN)
+        return Response({"otp_required": True, "verification": otp.describe_pending(pending)})
+
+
+class PendingCodeView(AnonymousAuthView):
+    """Base for the code endpoints: they act on the "halfway" session only."""
+
+    throttle_scope = "otp"
+
+    def no_pending(self):
+        return Response(
+            {"detail": "Your verification session has ended. Please log in again.", "code": "no_pending"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+
+class VerifyCodeView(PendingCodeView):
+    """Step 2 of 2: accept the emailed code and sign the user in."""
+
+    def post(self, request):
+        pending = otp.get_pending(request)
+        if pending is None:
+            return self.no_pending()
+        serializer = CodeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            otp.check_code(pending.user, pending.purpose, serializer.validated_data["code"])
+        except otp.CodeError as error:
+            if isinstance(error, otp.Locked):
+                otp.clear_pending(request)
+            return code_error_response(error)
+        otp.clear_pending(request)
+        login(request, pending.user, backend="django.contrib.auth.backends.ModelBackend")
+        return Response({"user": UserSerializer(pending.user).data})
+
+
+class ResendCodeView(PendingCodeView):
+    def post(self, request):
+        pending = otp.get_pending(request)
+        if pending is None:
+            return self.no_pending()
+        try:
+            otp.issue_code(pending.user, pending.purpose)
+        except otp.CodeError as error:
+            return code_error_response(error)
+        return Response({
+            "detail": "We have sent you a new code.",
+            "verification": otp.describe_pending(pending),
+        })
+
+
+class CancelCodeView(PendingCodeView):
+    """Abandon the halfway state (e.g. "use a different account")."""
+
+    def post(self, request):
+        otp.clear_pending(request)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class LogoutView(APIView):

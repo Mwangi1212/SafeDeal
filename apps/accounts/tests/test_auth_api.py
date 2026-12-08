@@ -10,6 +10,11 @@ User = get_user_model()
 PASSWORD = "Sturdy-Pass-2026"
 
 
+def emailed_code():
+    """The 6-digit code from the most recent email the tests "sent"."""
+    return re.search(r"^\s+(\d{6})$", mail.outbox[-1].body, re.M).group(1)
+
+
 def make_user(email="amina@example.com", password=PASSWORD, **extra):
     extra.setdefault("first_name", "Amina")
     extra.setdefault("last_name", "Otieno")
@@ -31,19 +36,30 @@ class RegisterTests(AuthTestCase):
             "last_name": "Kamau",
             "email": "Brian@Example.com",
             "phone_number": "+254712345678",
+            "role": "buyer",
             "password": PASSWORD,
             "password_confirm": PASSWORD,
         }
         data.update(overrides)
         return data
 
-    def test_register_creates_user_and_logs_in(self):
+    def test_register_emails_a_code_and_signs_in_only_after_it(self):
         res = self.client.post(self.url, self.payload(), format="json")
         self.assertEqual(res.status_code, 201)
+        self.assertEqual(res.json()["verification"]["purpose"], "verify_email")
+        self.assertEqual(res.json()["verification"]["email"], "b•••@example.com")
+        self.assertEqual(mail.outbox[-1].to, ["brian@example.com"])
+        session = self.client.get("/api/auth/session/").json()
+        self.assertFalse(session["is_authenticated"])  # not yet!
+        self.assertEqual(session["pending_verification"]["purpose"], "verify_email")
+        self.assertFalse(User.objects.get(email="brian@example.com").email_verified)
+
+        res = self.client.post("/api/auth/code/verify/", {"code": emailed_code()}, format="json")
+        self.assertEqual(res.status_code, 200, res.json())
         self.assertEqual(res.json()["user"]["email"], "brian@example.com")
         self.assertNotIn("password", res.json()["user"])
-        session = self.client.get("/api/auth/session/").json()
-        self.assertTrue(session["is_authenticated"])
+        self.assertTrue(self.client.get("/api/auth/session/").json()["is_authenticated"])
+        self.assertTrue(User.objects.get(email="brian@example.com").email_verified)
 
     def test_duplicate_email_is_rejected_case_insensitively(self):
         make_user(email="brian@example.com")
@@ -79,10 +95,21 @@ class LoginLogoutTests(AuthTestCase):
         super().setUp()
         self.user = make_user()
 
-    def test_login_success_is_case_insensitive_on_email(self):
+    def test_password_alone_does_not_sign_in(self):
         res = self.client.post("/api/auth/login/", {"email": "AMINA@example.com", "password": PASSWORD}, format="json")
         self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json()["otp_required"])
+        self.assertNotIn("user", res.json())
+        self.assertFalse(self.client.get("/api/auth/session/").json()["is_authenticated"])
+        self.assertEqual(self.client.get("/api/accounts/profile/").status_code, 403)
+
+    def test_password_then_code_signs_in(self):
+        self.client.post("/api/auth/login/", {"email": "AMINA@example.com", "password": PASSWORD}, format="json")
+        self.assertEqual(mail.outbox[-1].subject, "Your SafeDeal sign-in code")
+        res = self.client.post("/api/auth/code/verify/", {"code": emailed_code()}, format="json")
+        self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["user"]["email"], "amina@example.com")
+        self.assertEqual(self.client.get("/api/accounts/profile/").status_code, 200)
 
     def test_wrong_password_and_unknown_email_give_same_message(self):
         wrong = self.client.post("/api/auth/login/", {"email": "amina@example.com", "password": "nope"}, format="json")
@@ -98,6 +125,7 @@ class LoginLogoutTests(AuthTestCase):
 
     def test_logout_ends_session(self):
         self.client.post("/api/auth/login/", {"email": "amina@example.com", "password": PASSWORD}, format="json")
+        self.client.post("/api/auth/code/verify/", {"code": emailed_code()}, format="json")
         self.assertEqual(self.client.post("/api/auth/logout/").status_code, 204)
         self.assertFalse(self.client.get("/api/auth/session/").json()["is_authenticated"])
 
@@ -160,7 +188,7 @@ class SessionAndProfileTests(AuthTestCase):
     def test_session_when_anonymous(self):
         res = self.client.get("/api/auth/session/")
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.json(), {"is_authenticated": False, "user": None})
+        self.assertEqual(res.json(), {"is_authenticated": False, "user": None, "pending_verification": None})
 
     def test_profile_requires_login(self):
         self.assertEqual(self.client.get("/api/accounts/profile/").status_code, 403)
@@ -194,7 +222,7 @@ class PasswordChangeTests(AuthTestCase):
     def setUp(self):
         super().setUp()
         self.user = make_user()
-        self.client.post("/api/auth/login/", {"email": "amina@example.com", "password": PASSWORD}, format="json")
+        self.client.force_login(self.user)
 
     def test_wrong_current_password(self):
         res = self.client.post(
@@ -275,3 +303,98 @@ class PasswordResetTests(AuthTestCase):
         )
         self.assertEqual(res.status_code, 400)
         self.assertIn("new_password", res.json())
+
+
+class PhoneAndRoleTests(AuthTestCase):
+    """Phone is mandatory, unique and stored in E.164; role is chosen once."""
+
+    url = "/api/auth/register/"
+
+    def payload(self, **overrides):
+        data = {
+            "first_name": "Wanjiru", "last_name": "Njeri", "email": "wanjiru@example.com",
+            "phone_number": "0712 345 678", "role": "seller",
+            "password": PASSWORD, "password_confirm": PASSWORD,
+        }
+        data.update(overrides)
+        return data
+
+    def test_local_kenyan_number_is_stored_in_e164(self):
+        res = self.client.post(self.url, self.payload(), format="json")
+        self.assertEqual(res.status_code, 201, res.json())
+        user = User.objects.get(email="wanjiru@example.com")
+        self.assertEqual(user.phone_number, "+254712345678")
+        self.assertEqual(user.role, "seller")
+        self.assertEqual(user.get_role_display(), "Seller")
+
+    def test_phone_is_required(self):
+        for missing in ({"phone_number": ""}, {"phone_number": "   "}):
+            res = self.client.post(self.url, self.payload(**missing), format="json")
+            self.assertEqual(res.status_code, 400)
+            self.assertIn("phone_number", res.json())
+        data = self.payload()
+        del data["phone_number"]
+        res = self.client.post(self.url, data, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("phone_number", res.json())
+        self.assertFalse(User.objects.exists())
+
+    def test_invalid_numbers_are_rejected(self):
+        for bad in ["12345", "+254 812 345 678", "07123", "+0712345678", "phone"]:
+            res = self.client.post(self.url, self.payload(phone_number=bad), format="json")
+            self.assertEqual(res.status_code, 400, bad)
+            self.assertIn("phone_number", res.json())
+
+    def test_foreign_number_with_country_code_is_accepted(self):
+        res = self.client.post(self.url, self.payload(phone_number="+44 20 7946 0958"), format="json")
+        self.assertEqual(res.status_code, 201, res.json())
+        self.assertEqual(User.objects.get(email="wanjiru@example.com").phone_number, "+442079460958")
+
+    def test_same_number_written_differently_is_a_duplicate(self):
+        make_user(phone_number="+254712345678")
+        for variant in ["0712345678", "254712345678", "+254 712-345-678"]:
+            res = self.client.post(self.url, self.payload(phone_number=variant), format="json")
+            self.assertEqual(res.status_code, 400, variant)
+            self.assertEqual(res.json()["phone_number"], ["An account with this phone number already exists."])
+
+    def test_role_is_required_and_must_be_known(self):
+        for role in ("", "admin", "superuser"):
+            res = self.client.post(self.url, self.payload(role=role), format="json")
+            self.assertEqual(res.status_code, 400, role)
+            self.assertIn("role", res.json())
+        data = self.payload()
+        del data["role"]
+        self.assertEqual(self.client.post(self.url, data, format="json").status_code, 400)
+
+    def test_role_cannot_be_changed_from_profile(self):
+        user = make_user(phone_number="+254700000002", role="buyer")
+        self.client.force_authenticate(user)
+        res = self.client.patch("/api/accounts/profile/", {"role": "seller"}, format="json")
+        self.assertEqual(res.status_code, 400)
+        user.refresh_from_db()
+        self.assertEqual(user.role, "buyer")
+
+    def test_account_without_role_can_choose_once(self):
+        user = make_user(phone_number="+254700000003")  # older account, role ""
+        self.client.force_authenticate(user)
+        res = self.client.patch("/api/accounts/profile/", {"role": "agent"}, format="json")
+        self.assertEqual(res.status_code, 200, res.json())
+        self.assertEqual(res.json()["role"], "agent")
+        res = self.client.patch("/api/accounts/profile/", {"role": "buyer"}, format="json")
+        self.assertEqual(res.status_code, 400)
+
+    def test_profile_phone_cannot_be_blanked_or_taken(self):
+        make_user(email="other@example.com", phone_number="+254711000000")
+        user = make_user(phone_number="+254700000004", role="buyer")
+        self.client.force_authenticate(user)
+        self.assertEqual(self.client.patch("/api/accounts/profile/", {"phone_number": ""}, format="json").status_code, 400)
+        res = self.client.patch("/api/accounts/profile/", {"phone_number": "0711 000 000"}, format="json")
+        self.assertEqual(res.status_code, 400)
+        # Saving your own number again is fine.
+        res = self.client.patch("/api/accounts/profile/", {"phone_number": "0700000004"}, format="json")
+        self.assertEqual(res.status_code, 200, res.json())
+
+    def test_accounts_without_phone_do_not_clash(self):
+        make_user(email="a@example.com", phone_number=None)
+        make_user(email="b@example.com", phone_number=None)
+        self.assertEqual(User.objects.filter(phone_number__isnull=True).count(), 2)

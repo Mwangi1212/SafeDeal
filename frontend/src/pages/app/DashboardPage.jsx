@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom'
 
 import SummaryCard from '../../components/dashboard/SummaryCard.jsx'
 import FormAlert from '../../components/forms/FormAlert.jsx'
+import EmptyState from '../../components/ui/EmptyState.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
 import usePageTitle from '../../hooks/usePageTitle.js'
 
@@ -56,15 +57,15 @@ export default function DashboardPage() {
 
       <div className="row g-3">
         <div className="col-lg-8">
-          <section className="sd-card sd-empty h-100" aria-labelledby="empty-title">
-            <span className="sd-icon-tile"><i className="bi bi-shield-check" aria-hidden="true" /></span>
-            <h2 id="empty-title">No transactions yet</h2>
-            <p>
-              When you buy or sell through SafeDeal, your deals will appear here with their status and the
-              next step for you to take.
-            </p>
-            <Link to="/how-it-works" className="btn btn-outline-primary">See how it works</Link>
-          </section>
+          <EmptyState
+            icon="shield-check"
+            title="No transactions yet"
+            className="sd-card h-100"
+            action={<Link to="/how-it-works" className="btn btn-outline-primary">See how it works</Link>}
+          >
+            When you buy or sell through SafeDeal, your deals will appear here with their status and the
+            next step for you to take.
+          </EmptyState>
         </div>
         <div className="col-lg-4">
           <section className="sd-card sd-panel h-100" aria-labelledby="getting-started-title">

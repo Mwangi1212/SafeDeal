@@ -1,0 +1,99 @@
+/* ---- Toasts (context/ToastContext.jsx) ---------------------------------
+ * Small pop-up messages in the bottom-right corner (full width on phones).
+ * White card with a coloured stripe and icon per kind:
+ *   success = sage green, info = cocoa, error = red.
+ */
+
+.sd-toast-viewport {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  /* Above the navbar (1030), sidebar (1040) and Bootstrap modals (1055). */
+  z-index: 1090;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: min(380px, calc(100vw - 2.5rem));
+  /* The empty viewport must not block clicks on the page underneath. */
+  pointer-events: none;
+}
+
+.sd-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem 0.75rem 0.9rem 1rem;
+  background: var(--sd-white);
+  color: var(--sd-text);
+  border: 1px solid var(--sd-border);
+  border-left: 4px solid var(--sd-toast-accent);
+  border-radius: var(--sd-radius);
+  box-shadow: var(--sd-shadow-lg);
+  animation: sd-toast-in 220ms ease-out;
+}
+
+/* One accent per kind; the icon uses the "strong" shade for contrast. */
+.sd-toast--success { --sd-toast-accent: var(--sd-green); --sd-toast-icon: var(--sd-green-strong); }
+.sd-toast--info { --sd-toast-accent: var(--sd-cocoa); --sd-toast-icon: var(--sd-cocoa-strong); }
+.sd-toast--error { --sd-toast-accent: var(--sd-red); --sd-toast-icon: var(--sd-red-strong); }
+
+.sd-toast__icon {
+  flex-shrink: 0;
+  font-size: 1.15rem;
+  line-height: 1.4;
+  color: var(--sd-toast-icon);
+}
+
+.sd-toast__message {
+  flex: 1;
+  margin: 0;
+  font-size: 0.925rem;
+  line-height: 1.45;
+  /* Long words (emails, codes) wrap instead of overflowing the card. */
+  overflow-wrap: anywhere;
+}
+
+.sd-toast__close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* 32px target: comfortable to tap without crowding the message. */
+  width: 32px;
+  height: 32px;
+  margin: -0.35rem 0 -0.35rem 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--sd-radius-sm);
+  background: transparent;
+  color: var(--sd-text-muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.sd-toast__close:hover { background: var(--sd-neutral-soft); color: var(--sd-text); }
+.sd-toast__close:focus-visible {
+  outline: 2px solid var(--sd-orange);
+  outline-offset: 2px;
+}
+
+@keyframes sd-toast-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Phones: stretch across the bottom with the standard 16px gutter, and stay
+ * clear of the iPhone home bar. */
+@media (max-width: 575.98px) {
+  .sd-toast-viewport {
+    right: 1rem;
+    left: 1rem;
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    width: auto;
+  }
+}
+
+/* People who ask their device for less motion get no slide-in. */
+@media (prefers-reduced-motion: reduce) {
+  .sd-toast { animation: none; }
+}
