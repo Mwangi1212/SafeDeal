@@ -18,7 +18,8 @@ load_dotenv(BASE_DIR / ".env")
 
 
 def env(name, default=None, required=False):
-    value = os.environ.get(name, default)
+    # A variable set to "" (e.g. left blank in a hosting dashboard) counts as unset.
+    value = os.environ.get(name) or default
     if required and not value:
         raise ImproperlyConfigured(f"Environment variable {name} is required.")
     return value
@@ -190,7 +191,8 @@ REST_FRAMEWORK = {
 # ---------------------------------------------------------------------------
 # Public address of the app. Used to build links in emails (password reset)
 # instead of trusting the request's Host header, which an attacker can forge.
-SITE_URL = env("SITE_URL", "http://localhost:5173").rstrip("/")
+# On Render, RENDER_EXTERNAL_URL (https://<service>.onrender.com) is the fallback.
+SITE_URL = env("SITE_URL", env("RENDER_EXTERNAL_URL", "http://localhost:5173")).rstrip("/")
 
 # Django's CSRF check compares the browser's Origin header with the host.
 # In development the page is served by Vite (localhost:5173) and proxied to
@@ -217,8 +219,10 @@ OTP_LOCKOUT_FAILED_CODES = 3           # this many codes killed by wrong guesses
 OTP_LOCKOUT_SECONDS = 15 * 60          # …within 15 minutes locks codes for 15 minutes
 OTP_PENDING_SECONDS = 15 * 60          # time to finish after the password / sign-up step
 
-# Development prints emails to the runserver console. Switch to SMTP (or a
-# provider) later by setting EMAIL_BACKEND and the EMAIL_* variables.
+# Development prints emails to the runserver console. Production sends via
+# the Gmail API (HTTPS; works where hosts block SMTP) with
+# EMAIL_BACKEND=apps.notifications.email_backends.GmailAPIBackend and the
+# GMAIL_* variables below. SMTP via the EMAIL_* variables also still works.
 EMAIL_BACKEND = env("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 EMAIL_HOST = env("EMAIL_HOST", "")
 EMAIL_PORT = int(env("EMAIL_PORT", "587"))
@@ -230,6 +234,16 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "SafeDeal <no-reply@safedeal.exam
 # the request (and a server worker) indefinitely. The code-sending logic
 # then reports "could not send" honestly.
 EMAIL_TIMEOUT = int(env("EMAIL_TIMEOUT", "10"))
+
+# Gmail API (OAuth client of type "Desktop app"; refresh token from
+# `python manage.py gmail_authorize`).
+GMAIL_CLIENT_ID = env("GMAIL_CLIENT_ID", "")
+GMAIL_CLIENT_SECRET = env("GMAIL_CLIENT_SECRET", "")
+GMAIL_REFRESH_TOKEN = env("GMAIL_REFRESH_TOKEN", "")
+if EMAIL_BACKEND.endswith("GmailAPIBackend"):
+    _missing = [n for n in ("GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN") if not globals()[n]]
+    if _missing:
+        raise ImproperlyConfigured(f"EMAIL_BACKEND is the Gmail API but these are not set: {', '.join(_missing)}")
 
 # ---------------------------------------------------------------------------
 # Logging — write to stdout so the hosting platform's log viewer shows it.
