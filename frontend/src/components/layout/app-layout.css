@@ -125,13 +125,56 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  margin-left: auto;
   color: inherit;
   text-decoration: none;
+  border: 0;
+  background: transparent;
   border-radius: var(--sd-radius-sm);
   padding: 0.25rem 0.4rem;
 }
-.sd-topbar-user:hover { background: var(--sd-ivory); }
+.sd-topbar-user:hover,
+.sd-user-menu.is-open .sd-topbar-user { background: var(--sd-ivory); }
+
+/* ---- Profile dropdown (UserMenu.jsx) ---------------------------------- */
+.sd-user-menu { position: relative; margin-left: auto; }
+.sd-user-menu__chevron { font-size: 0.75rem; color: var(--sd-text-muted); transition: transform 0.15s ease; }
+.sd-user-menu.is-open .sd-user-menu__chevron { transform: rotate(180deg); }
+.sd-user-menu__panel {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  z-index: 1030;
+  min-width: 240px;
+  padding: 0.4rem;
+  background: var(--sd-white);
+  border: 1px solid var(--sd-border);
+  border-radius: var(--sd-radius-sm);
+  box-shadow: var(--sd-shadow-lg);
+}
+.sd-user-menu__head { display: flex; flex-direction: column; padding: 0.6rem 0.75rem 0.7rem; line-height: 1.3; }
+.sd-user-menu__head strong { color: var(--sd-espresso); font-size: 0.92rem; }
+.sd-user-menu__head span { color: var(--sd-text-muted); font-size: 0.8rem; overflow-wrap: anywhere; }
+.sd-user-menu__list { list-style: none; margin: 0; padding: 0; }
+.sd-user-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  border-radius: var(--sd-radius-sm);
+  background: transparent;
+  color: var(--sd-espresso);
+  font-size: 0.9rem;
+  text-align: left;
+  text-decoration: none;
+}
+.sd-user-menu__item i { width: 18px; text-align: center; }
+.sd-user-menu__item:hover,
+.sd-user-menu__item:focus-visible { background: var(--sd-ivory); color: var(--sd-espresso); }
+.sd-user-menu__divider { height: 1px; margin: 0.35rem 0; background: var(--sd-border); }
+.sd-user-menu__logout { color: var(--sd-orange-deep); font-weight: 500; }
+.sd-user-menu__logout:disabled { opacity: 0.6; }
 .sd-topbar-user-text { display: flex; flex-direction: column; text-align: right; line-height: 1.25; }
 .sd-topbar-user-text strong { color: var(--sd-espresso); font-size: 0.9rem; }
 .sd-topbar-user-text span { color: var(--sd-text-muted); font-size: 0.78rem; }

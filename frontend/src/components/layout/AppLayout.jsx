@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../../context/AuthContext.jsx'
 import Sidebar from './Sidebar.jsx'
+import UserMenu from './UserMenu.jsx'
 import './app-layout.css'
 
-export function initials(user) {
-  const text = `${user?.first_name?.[0] ?? ''}${user?.last_name?.[0] ?? ''}`
-  return text.toUpperCase() || '?'
-}
+export { displayName, initials } from './UserMenu.jsx'
 
 /** Shell for signed-in pages: sidebar, top bar, page content. */
 export default function AppLayout() {
@@ -50,13 +48,7 @@ export default function AppLayout() {
             <span>Development mode: payments are simulated.</span>
           </div>
 
-          <Link to="/profile" className="sd-topbar-user" aria-label="Your profile">
-            <span className="sd-topbar-user-text">
-              <strong>{user?.full_name || user?.email}</strong>
-              <span>{user?.email}</span>
-            </span>
-            <span className="sd-avatar sd-avatar--sm">{initials(user)}</span>
-          </Link>
+          <UserMenu user={user} onLogout={handleLogout} />
         </header>
 
         <main id="main-content" tabIndex={-1} className="sd-app-main">

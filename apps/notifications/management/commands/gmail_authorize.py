@@ -33,6 +33,12 @@ class Command(BaseCommand):
     def handle(self, *args, client_id, client_secret, no_browser, **options):
         if not client_id or not client_secret:
             raise CommandError("Set GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET in .env (or pass --client-id/--client-secret).")
+        if not client_id.strip().endswith(".apps.googleusercontent.com"):
+            raise CommandError(
+                f"GMAIL_CLIENT_ID looks wrong ({client_id[:30]!r}). Copy the real Client ID from Google Cloud "
+                "(Clients → your Desktop client); it ends in .apps.googleusercontent.com."
+            )
+        client_id, client_secret = client_id.strip(), client_secret.strip()
 
         state = secrets.token_urlsafe(24)
         verifier = secrets.token_urlsafe(64)

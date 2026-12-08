@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import SummaryCard from '../../components/dashboard/SummaryCard.jsx'
 import FormAlert from '../../components/forms/FormAlert.jsx'
 import EmptyState from '../../components/ui/EmptyState.jsx'
+import { displayName } from '../../components/layout/UserMenu.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
 import usePageTitle from '../../hooks/usePageTitle.js'
 
@@ -35,12 +36,12 @@ export default function DashboardPage() {
   return (
     <>
       {location.state?.welcome && (
-        <FormAlert type="success">Welcome to SafeDeal, {user?.first_name}! Your account is ready.</FormAlert>
+        <FormAlert type="success">Welcome to SafeDeal, {displayName(user)}! Your account is ready.</FormAlert>
       )}
 
       <div className="sd-page-header">
         <div>
-          <h1>{greeting()}, {user?.first_name}</h1>
+          <h1>{greeting()}, {displayName(user)}</h1>
           <p>Here is an overview of your transactions.</p>
         </div>
         <button type="button" className="btn btn-primary" disabled title="Coming soon">

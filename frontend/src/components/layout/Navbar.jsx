@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../../context/AuthContext.jsx'
 import { ROLE_NAV } from '../../constants/roleNav.js'
@@ -27,7 +27,12 @@ export default function Navbar() {
   // Which role dropdown is open ('buyers' | 'sellers' | 'agents' | null).
   const [openMenu, setOpenMenu] = useState(null)
   const location = useLocation()
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, logout } = useAuth()
+  const navigate = useNavigate()
+  const handleLogout = async () => {
+    await logout()
+    navigate('/', { replace: true })
+  }
 
   // Close the mobile menu and any dropdown after navigating.
   useEffect(() => {
@@ -77,9 +82,14 @@ export default function Navbar() {
           </ul>
           <div className="sd-navbar-actions">
             {isAuthenticated ? (
-              <Link to="/dashboard" className="btn btn-primary">
-                <i className="bi bi-grid-1x2 me-2" aria-hidden="true" />Go to dashboard
-              </Link>
+              <>
+                <button type="button" className="btn btn-on-dark" onClick={handleLogout}>
+                  <i className="bi bi-box-arrow-right me-2" aria-hidden="true" />Log out
+                </button>
+                <Link to="/dashboard" className="btn btn-primary">
+                  <i className="bi bi-grid-1x2 me-2" aria-hidden="true" />Go to dashboard
+                </Link>
+              </>
             ) : (
               <>
                 <Link to="/login" className="btn btn-on-dark">Log in</Link>
