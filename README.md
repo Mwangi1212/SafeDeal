@@ -210,7 +210,8 @@ closest Render region to Kenya), and connects them.
 
 1. Push the repository to GitHub (or GitLab).
 2. Render dashboard → **New → Blueprint** → pick the repository → **Apply**.
-3. Render asks for the variables marked `sync: false`. Fill in:
+3. Render asks for the variables marked `sync: false` (all of them are
+   listed and explained in `.env.production.example`). Fill in:
    - `DJANGO_SUPERUSER_EMAIL` and `DJANGO_SUPERUSER_PASSWORD`: your admin
      login, created on the first start. The free plan has no shell, so
      `createsuperuser` cannot be run there. The admin account is never
