@@ -17,6 +17,9 @@ export const cancelDeal = (reference, reason) =>
 
 export const fetchInvitation = (token) => api.get(`/transactions/invite/${token}/`).then((r) => r.data)
 
+/** Public (no sign-in): who sent this invitation and for what, so a seller who got it by email knows what they're joining. */
+export const fetchInvitationPreview = (token) => api.get(`/transactions/invite/${token}/preview/`).then((r) => r.data)
+
 export const acceptInvitation = (token) => api.post(`/transactions/invite/${token}/accept/`).then((r) => r.data)
 
 export const declineInvitation = (token, reason) =>

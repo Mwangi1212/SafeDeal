@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { parseApiError } from '../../api/errors.js'
-import { fetchPayment, simulatePayment, startPayment } from '../../api/payments.js'
+import { fetchPayment, payFromWallet, simulatePayment, startPayment } from '../../api/payments.js'
 import { confirmReceipt, markDelivered, markDispatched, refundBuyer } from '../../api/transactions.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
@@ -36,6 +37,21 @@ export function PayPanel({ deal, onUpdated }) {
   const started = useRef(Date.now())
   const simulated = deal.payment.mode === 'simulated'
   const total = deal.fees.buyer_pays
+  const inWallet = Number(deal.payment.wallet_available ?? 0)
+  const walletCovers = inWallet >= Number(total)
+
+  const payWithWallet = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      const updated = await payFromWallet(deal.reference)
+      toast.success('Paid from your wallet. The seller has been told to send the item.')
+      onUpdated(updated)
+    } catch (err) {
+      setError(parseApiError(err).formError || 'The payment could not be made.')
+      setBusy(false)
+    }
+  }
 
   // While a real prompt is open, ask the server every few seconds. The server
   // asks Safaricom when the callback is late.
@@ -127,6 +143,22 @@ export function PayPanel({ deal, onUpdated }) {
         </FormAlert>
       )}
       <FormAlert>{error}</FormAlert>
+      {walletCovers && (
+        <div className="sd-pay__wallet">
+          <p className="small mb-2">
+            <i className="bi bi-wallet2 me-1" aria-hidden="true" />Your wallet has <strong>{formatKES(inWallet)}</strong>.
+          </p>
+          <button type="button" className="btn btn-primary" onClick={payWithWallet} disabled={busy}>
+            {busy ? 'Paying…' : `Pay ${formatKES(total)} from wallet`}
+          </button>
+          <p className="sd-pay__or"><span>or pay by M-Pesa</span></p>
+        </div>
+      )}
+      {!walletCovers && inWallet > 0 && (
+        <p className="sd-field-help">
+          Your wallet has {formatKES(inWallet)}, not enough for this deal. <Link to="/wallet?action=deposit">Deposit more</Link> or pay by M-Pesa below.
+        </p>
+      )}
       <label htmlFor="mpesa-phone" className="form-label small fw-semibold">M-Pesa phone number</label>
       <div className="sd-pay__row">
         <input id="mpesa-phone" className="form-control" inputMode="tel" autoComplete="tel" value={phone}

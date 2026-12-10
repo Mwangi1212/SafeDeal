@@ -2,13 +2,14 @@
 
 For signed-in buyers:
   POST /api/transactions/<reference>/pay/       send the M-Pesa prompt {phone_number}
+  POST /api/transactions/<reference>/pay-from-wallet/   pay from my available wallet balance
   GET  /api/payments/<id>/                      a payment's status (asks M-Pesa when needed)
   POST /api/payments/<id>/simulate/             test mode only: {approve: true|false}
 
 For Safaricom (no sign-in; the secret in the path is the check):
-  POST /api/payments/mpesa/<secret>/stk/          STK Push result
-  POST /api/payments/mpesa/<secret>/b2c/result/   payout result
-  POST /api/payments/mpesa/<secret>/b2c/timeout/  payout timed out in Safaricom's queue
+  POST /api/payments/callbacks/<secret>/stk/          STK Push result
+  POST /api/payments/callbacks/<secret>/b2c/result/   payout result
+  POST /api/payments/callbacks/<secret>/b2c/timeout/  payout timed out in Safaricom's queue
 
 Callbacks always answer "accepted" once the secret matches: Safaricom
 retries otherwise, and a payment we don't recognise is logged, not an error
@@ -55,6 +56,16 @@ class StartPaymentView(APIView):
         return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
 
 
+class PayFromWalletView(APIView):
+    def post(self, request, reference):
+        deal = get_object_or_404(my_deals(request.user), reference=reference)
+        try:
+            deal = services.pay_from_wallet(request.user, deal)
+        except services.PaymentError as error:
+            return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+        return deal_response(request, deal)
+
+
 def my_payment(request, pk):
     return get_object_or_404(Payment.objects.select_related("transaction"), reference=pk, payer=request.user)
 
@@ -69,9 +80,13 @@ class SimulatePaymentView(APIView):
     def post(self, request, pk):
         payment = my_payment(request, pk)
         try:
-            services.simulate_result(request.user, payment, bool(request.data.get("approve")))
+            payment = services.simulate_result(request.user, payment, bool(request.data.get("approve")))
         except services.PaymentError as error:
             return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+        if payment.transaction_id is None:  # a deposit: answer with the payment and the new balances
+            from apps.wallet.views import summary_data
+
+            return Response({"payment": PaymentSerializer(payment).data, "wallet": summary_data(request.user)})
         return deal_response(request, payment.transaction)
 
 

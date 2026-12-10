@@ -44,6 +44,16 @@ export default function DashboardPage() {
   const isAgent = user?.role === 'agent'
   const count = (key) => (summary ? String(summary[key]) : '–')
 
+  // The money that matters for this person's role, next to the available balance:
+  // a buyer sees their payments held on deals, a seller the money held for them.
+  // Anyone else (an agent, or no role yet) sees whichever they actually have.
+  const PROTECTED = { key: 'protected', label: 'Protected funds', hint: 'Your payments held safely on deals.' }
+  const HELD = { key: 'incoming_protected', label: 'Held for you', hint: 'Yours once the buyer confirms delivery.' }
+  const walletFigures = !wallet ? []
+    : user?.role === 'buyer' ? [PROTECTED]
+      : user?.role === 'seller' ? [HELD]
+        : [PROTECTED, HELD].filter((f) => Number(wallet[f.key]) > 0)
+
   const steps = [
     { done: true, title: 'Create your account', text: 'You are signed in and ready to go.' },
     {
@@ -106,11 +116,18 @@ export default function DashboardPage() {
               <p className="sd-wcard__label">Available balance</p>
               <p className="sd-wcard__value sd-figure">{money(wallet.available)}</p>
             </div>
-            <dl className="sd-dash-wcard__figures">
-              <div><dt>Protected</dt><dd className="sd-figure">{money(wallet.protected)}</dd></div>
-              <div><dt>Held for you</dt><dd className="sd-figure">{money(wallet.incoming_protected)}</dd></div>
-            </dl>
-            <Link to="/wallet" className="btn sd-wcard__go">Open wallet <i className="bi bi-arrow-right" aria-hidden="true" /></Link>
+            {walletFigures.length > 0 && (
+              <dl className="sd-dash-wcard__figures">
+                {walletFigures.map((f) => (
+                  <div key={f.key} title={f.hint}><dt>{f.label}</dt><dd className="sd-figure">{money(wallet[f.key])}</dd></div>
+                ))}
+              </dl>
+            )}
+            <div className="sd-dash-wcard__links">
+              <Link to="/wallet?action=deposit" className="btn sd-wcard__go"><i className="bi bi-plus-circle me-1" aria-hidden="true" />Deposit</Link>
+              <Link to="/wallet?action=withdraw" className="btn sd-wcard__go"><i className="bi bi-arrow-up-circle me-1" aria-hidden="true" />Withdraw</Link>
+              <Link to="/wallet" className="btn sd-wcard__ghost">Open wallet</Link>
+            </div>
           </div>
         </section>
       )}

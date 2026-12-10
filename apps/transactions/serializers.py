@@ -8,6 +8,14 @@ from . import services, sharing
 from .models import Side, Transaction, TransactionEvent
 
 
+
+def wallet_balance(user):
+    from apps.wallet.models import Account
+    from apps.wallet.services import balance
+
+    return balance(user, Account.AVAILABLE)
+
+
 def person(user):
     """What one party may see about another: their name only. Never their
     email or phone number."""
@@ -216,9 +224,11 @@ class DealSerializer(serializers.ModelSerializer):
         is_buyer = deal.side_of(user) == Side.BUYER
         attempts = deal.payments.all() if is_buyer else deal.payments.filter(status="success")
         pending = payments.pending_payment(deal) if is_buyer else None
+        can_pay = payments.check_can_pay(user, deal) is None
         return {
             "mode": payments.payment_mode(),
-            "can_pay": payments.check_can_pay(user, deal) is None,
+            "can_pay": can_pay,
+            "wallet_available": money(wallet_balance(user)) if can_pay else None,
             "pending": PaymentSerializer(pending).data if pending else None,
             "attempts": PaymentSerializer(attempts, many=True).data,
             # Each person sees the money paid out to them.

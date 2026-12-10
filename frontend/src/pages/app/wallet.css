@@ -38,6 +38,10 @@
   border: 1px solid rgba(255, 255, 255, 0.16);
   backdrop-filter: blur(6px);
 }
+.sd-wcard__actions { position: relative; display: flex; gap: 0.6rem; margin-top: 1.1rem; }
+.sd-wcard__action { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; border-radius: 999px; padding: 0.55rem 1rem; font-weight: 700; background: var(--sd-white); color: var(--sd-orange-deep); border: 2px solid var(--sd-white); }
+.sd-wcard__action:hover { background: var(--sd-gold-soft); color: var(--sd-orange-deep); }
+.sd-wcard__action.is-active { background: transparent; color: var(--sd-white); }
 .sd-wcard__row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .sd-wcard__row .form-control { flex: 1 1 140px; border: 0; }
 .sd-wcard__ghost { color: var(--sd-white); border: 1px solid rgba(255, 255, 255, 0.45); }
@@ -145,4 +149,5 @@
 .sd-dash-wcard__figures { display: flex; gap: 2rem; margin: 0 0 0.35rem; flex: 1; }
 .sd-dash-wcard__figures dt { font-weight: 400; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.7); }
 .sd-dash-wcard__figures dd { margin: 0.1rem 0 0; font-size: 1.15rem; font-weight: 700; color: var(--sd-white); }
-.sd-dash-wcard .sd-wcard__go { border-radius: 999px; padding-inline: 1.2rem; }
+.sd-dash-wcard .sd-wcard__go, .sd-dash-wcard .sd-wcard__ghost { border-radius: 999px; padding-inline: 1.2rem; }
+.sd-dash-wcard__links { position: relative; display: flex; flex-wrap: wrap; gap: 0.5rem; }

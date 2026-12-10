@@ -293,6 +293,29 @@ def create_deal(user, *, title, description, amount, dispatch_days, delivery_not
     return deal
 
 
+def link_seller_invitations(user):
+    """A seller who joins SafeDeal (or confirms their email) after a buyer
+    invited them: the waiting deals appear on their dashboard at once.
+    Only verified email addresses count, so nobody can claim someone
+    else's invitation by typing their address."""
+    if user.role != User.Role.SELLER or not user.email_verified or not user.email:
+        return 0
+    waiting = Transaction.objects.filter(
+        status=Status.PENDING_ACCEPTANCE, seller__isnull=True, invited_user__isnull=True,
+        seller_invitation__email__iexact=user.email,
+    ).select_related("created_by")
+    linked = 0
+    for deal in waiting:
+        if deal.is_overdue():
+            continue
+        deal.invited_user = user
+        deal.save(update_fields=["invited_user"])
+        notify(user, NotifyKind.DEAL, f"New deal from {_name(deal.created_by)}: {deal.title}",
+               "Review the terms and accept or decline.", _link(deal))
+        linked += 1
+    return linked
+
+
 def check_can_respond(user, deal, side):
     """Why this user can't accept/decline the invitation for `side`, or None
     if they can. Used both to enforce the rules and to explain them on the

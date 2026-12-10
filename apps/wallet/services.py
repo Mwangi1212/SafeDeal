@@ -5,8 +5,12 @@ What each event does to the accounts (see models.py for the accounts):
   Buyer's M-Pesa payment succeeds
     payment_received     mpesa -X            incoming(buyer) +X
     funds_protected      incoming(buyer) -X  escrow(buyer, deal) +X
-  Buyer's payment fails or is cancelled
+  Buyer's payment fails or is cancelled (or a deposit does)
     payment_failed       (no money moves; recorded for the history)
+  Deposit: the user tops up their wallet by M-Pesa
+    deposit_received     mpesa -D            available(user) +D
+  Buyer pays a deal from their wallet balance
+    paid_from_wallet     available(buyer) -X escrow(buyer, deal) +X
   Deal completes: release (buyer confirmed, inspection ended, or dispute decided)
     release_initiated    escrow -X           release_pending(seller) +S, fees_pending +F
     release_confirmed    release_pending -S  available(seller) +S
@@ -122,6 +126,29 @@ def record_late_payment(payment, deal):
     ], deal=deal, payment=payment, memo="The deal was already closed, so the money was added to your wallet.")
     notify(buyer, NotifyKind.WALLET, f"{_money(amount)} added to your wallet",
            f"Your payment for {deal.title} arrived after the deal had closed. You can withdraw it.", "/wallet")
+
+
+def record_deposit(payment):
+    """A deposit arrived: it goes straight to the user's available balance."""
+    user, amount = payment.payer, payment.amount
+    receipt = f" M-Pesa receipt {payment.mpesa_receipt}." if payment.mpesa_receipt else ""
+    post(Kind.DEPOSIT_RECEIVED, [
+        (Account.MPESA, None, None, -amount),
+        (Account.AVAILABLE, user, None, amount),
+    ], payment=payment, user=user, memo=f"{_money(amount)} added from M-Pesa.{receipt}")
+    notify(user, NotifyKind.WALLET, f"{_money(amount)} added to your wallet",
+           "Your M-Pesa deposit arrived. You can use it to pay for deals or withdraw it.", "/wallet")
+
+
+def record_wallet_payment(payment, deal):
+    """The buyer paid a deal from their available balance: the money moves
+    to the deal's protected funds. The caller holds the buyer's row lock
+    and checked the balance."""
+    buyer, amount = payment.payer, payment.amount
+    post(Kind.PAID_FROM_WALLET, [
+        (Account.AVAILABLE, buyer, None, -amount),
+        (Account.ESCROW, buyer, deal, amount),
+    ], deal=deal, payment=payment, memo=f"{_money(amount)} from your wallet, held by SafeDeal for {deal.reference}.")
 
 
 def record_payment_failed(payment, deal):
@@ -326,6 +353,7 @@ def summary(user):
         "withdrawing": total(Account.WITHDRAWAL_PENDING),
         "released_to_me": journal_total(Kind.RELEASE_CONFIRMED, Account.AVAILABLE),
         "refunds_received": journal_total(Kind.REFUND_CONFIRMED, Account.AVAILABLE),
+        "deposited": journal_total(Kind.DEPOSIT_RECEIVED, Account.AVAILABLE),
         "withdrawn": -(LedgerEntry.objects.filter(
             journal__kind=Kind.WITHDRAWAL_CONFIRMED, user=user, account=Account.WITHDRAWAL_PENDING,
         ).aggregate(t=Sum("amount"))["t"] or Decimal("0")),
@@ -334,7 +362,15 @@ def summary(user):
         "completed_value": completed.aggregate(t=Sum("amount"))["t"] or Decimal("0"),
         "withdraw_blocked_reason": check_can_withdraw(user),
         "min_withdrawal": MIN_WITHDRAWAL,
+        "min_deposit": payments_limits()[0],
+        "max_deposit": payments_limits()[1],
     }
+
+
+def payments_limits():
+    from apps.payments.services import MAX_DEPOSIT, MIN_DEPOSIT
+
+    return MIN_DEPOSIT, MAX_DEPOSIT
 
 
 def history(user):

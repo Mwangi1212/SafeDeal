@@ -25,7 +25,7 @@ import './transactions.css'
 export default function DealTermsForm({ rules, onCreate, withSeller = false, highlight, submitLabel, heading = 'The deal' }) {
   const form = useForm({
     title: '', description: '', amount: '', dispatch_days: '3', delivery_notes: '',
-    seller_name: '', seller_email: '', seller_phone: '',
+    seller_name: '', seller_email: '',
   })
   const { values, fieldErrors } = form
   const [step, setStep] = useState('edit')
@@ -60,7 +60,7 @@ export default function DealTermsForm({ rules, onCreate, withSeller = false, hig
     form.setFormError('')
     try {
       const data = { ...values, dispatch_days: Number(values.dispatch_days) }
-      if (!withSeller) { delete data.seller_name; delete data.seller_email; delete data.seller_phone }
+      if (!withSeller) { delete data.seller_name; delete data.seller_email }
       await onCreate(data)
     } catch (error) {
       const parsed = parseApiError(error)
@@ -93,7 +93,6 @@ export default function DealTermsForm({ rules, onCreate, withSeller = false, hig
                 <dl className="sd-review__list">
                   <div><dt>Name</dt><dd>{values.seller_name}</dd></div>
                   <div><dt>Email</dt><dd>{values.seller_email}</dd></div>
-                  {values.seller_phone && <div><dt>Phone</dt><dd>{values.seller_phone}</dd></div>}
                 </dl>
                 <p className="sd-field-help mb-0">We&apos;ll email {values.seller_name.split(' ')[0]} a secure link to accept the deal.</p>
               </>
@@ -150,15 +149,15 @@ export default function DealTermsForm({ rules, onCreate, withSeller = false, hig
         {withSeller && (
           <section className="sd-card sd-panel" aria-labelledby="seller-details-title">
             <h2 id="seller-details-title" className="sd-panel-title">Seller details</h2>
-            <p className="sd-field-help mb-3">We&apos;ll email the seller a secure link to accept the deal.</p>
+            <p className="sd-field-help mb-3">
+              We&apos;ll email the seller a secure link. They don&apos;t need a SafeDeal account yet: the link lets
+              them sign up with this email and accept.
+            </p>
             <FormField label="Seller's full name" name="seller_name" maxLength={150} required autoComplete="off"
               value={values.seller_name} onChange={form.handleChange} error={fieldErrors.seller_name} />
             <FormField label="Seller's email address" name="seller_email" type="email" maxLength={254} required
               autoComplete="off" help="Only someone signed in with this email can accept."
               value={values.seller_email} onChange={form.handleChange} error={fieldErrors.seller_email} />
-            <FormField label="Seller's phone number" name="seller_phone" type="tel" inputMode="tel" maxLength={30}
-              optional autoComplete="off" placeholder="0712 345 678"
-              value={values.seller_phone} onChange={form.handleChange} error={fieldErrors.seller_phone} />
           </section>
         )}
 

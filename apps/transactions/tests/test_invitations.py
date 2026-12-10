@@ -186,3 +186,55 @@ class InvitationWorkflowTests(DealTestCase):
         self.assertEqual(self.create(self.seller).status_code, 201)
         self.assertEqual(self.create(self.make_user("agent")).status_code, 201)
         self.assertEqual(Decimal(Transaction.objects.first().fee_percent), Decimal("0.5"))
+
+
+class SellerWithoutAccountTests(DealTestCase):
+    """A seller who gets the invitation by email but isn't on SafeDeal yet
+    (no phone number is needed for the invitation)."""
+
+    def setUp(self):
+        super().setUp()
+        with self.captureOnCommitCallbacks(execute=True):
+            res = self.client_for(self.buyer).post("/api/transactions/", {
+                **DEAL, "seller_name": "Brian Mutua", "seller_email": "brian@example.com",
+            }, format="json")
+        self.assertEqual(res.status_code, 201, res.content)
+        self.deal = Transaction.objects.get(reference=res.json()["reference"])
+
+    def test_signed_out_preview_shows_the_deal_but_no_contact_details(self):
+        res = APIClient().get(f"/api/transactions/invite/{self.deal.invite_token}/preview/")
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(data["invited_side"], "seller")
+        self.assertEqual(data["invitee_first_name"], "Brian")
+        self.assertEqual(data["title"], DEAL["title"])
+        self.assertTrue(data["is_open"])
+        self.assertFalse(data["has_account"])
+        self.assertNotIn("brian@example.com", res.content.decode())
+        self.assertNotIn(self.buyer.email, res.content.decode())
+        self.assertEqual(APIClient().get("/api/transactions/invite/not-a-token/preview/").status_code, 404)
+
+    def test_signing_up_with_the_invited_email_links_the_deal(self):
+        seller = User.objects.create_user("Brian@Example.com", "Strong-Pass-12345", first_name="Brian",
+                                          last_name="Mutua", role="seller", phone_number="+254700111222")
+        from apps.transactions.services import link_seller_invitations
+
+        self.assertEqual(link_seller_invitations(seller), 0)  # email not confirmed yet: nothing
+        seller.email_verified = True
+        seller.save()
+        self.assertEqual(link_seller_invitations(seller), 1)
+        deals = self.client_for(seller).get("/api/transactions/").json()["results"]
+        self.assertEqual([d["reference"] for d in deals], [self.deal.reference])
+        self.assertTrue(Notification.objects.filter(user=seller, title__startswith="New deal").exists())
+        res = self.client_for(seller).post(f"/api/transactions/invite/{self.deal.invite_token}/accept/")
+        self.assertEqual(res.status_code, 200, res.content)
+
+    def test_someone_else_cannot_claim_it(self):
+        other = User.objects.create_user("someone@example.com", "Strong-Pass-12345", first_name="Some",
+                                         last_name="One", role="seller", phone_number="+254700111333",
+                                         email_verified=True)
+        from apps.transactions.services import link_seller_invitations
+
+        self.assertEqual(link_seller_invitations(other), 0)
+        res = self.client_for(other).post(f"/api/transactions/invite/{self.deal.invite_token}/accept/")
+        self.assertEqual(res.status_code, 400)

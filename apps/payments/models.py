@@ -1,6 +1,8 @@
 """Money moving in and out of SafeDeal's escrow account.
 
-  Payment  the buyer pays a deal's total into SafeDeal (M-Pesa STK Push).
+  Payment  money paid into SafeDeal: a buyer paying a deal's total (by
+           M-Pesa STK Push, or from their wallet balance), or a user
+           depositing money into their own wallet (STK Push).
   Payout   money leaving a deal or a wallet: a release to the seller's
            wallet, a refund to the buyer's wallet, or a withdrawal from a
            wallet to the user's own M-Pesa number.
@@ -16,7 +18,8 @@ balances come from. Rows are changed only by services, and only from
              to Safaricom and no real money moves
   manual     a withdrawal that SafeDeal staff send by hand (for example when
              B2C is not set up) and then record in the admin
-  wallet     a release or refund settled inside SafeDeal, into a wallet
+  wallet     a release or refund settled inside SafeDeal, into a wallet,
+             or a deal paid from the buyer's wallet balance
 """
 import uuid
 
@@ -32,16 +35,24 @@ class Provider(models.TextChoices):
 
 
 class Payment(models.Model):
+    class Purpose(models.TextChoices):
+        DEAL = "deal", "Payment for a deal"
+        DEPOSIT = "deposit", "Deposit into wallet"
+
     class Status(models.TextChoices):
-        PENDING = "pending", "Waiting for the buyer's PIN"
+        PENDING = "pending", "Waiting for the M-Pesa PIN"
         SUCCESS = "success", "Paid"
         FAILED = "failed", "Failed"
         CANCELLED = "cancelled", "Cancelled by the buyer"
 
     reference = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
-    transaction = models.ForeignKey("transactions.Transaction", on_delete=models.PROTECT, related_name="payments")
+    purpose = models.CharField(max_length=8, choices=Purpose.choices, default=Purpose.DEAL)
+    # Empty for a deposit, which goes into the wallet, not a deal.
+    transaction = models.ForeignKey(
+        "transactions.Transaction", on_delete=models.PROTECT, null=True, blank=True, related_name="payments",
+    )
     payer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="payments")
-    phone_number = models.CharField(max_length=16)  # E.164
+    phone_number = models.CharField(max_length=16, blank=True)  # E.164; empty when paid from the wallet
     amount = models.DecimalField(max_digits=12, decimal_places=2)  # whole KES
     provider = models.CharField(max_length=10, choices=Provider.choices)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
@@ -60,7 +71,8 @@ class Payment(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.transaction.reference} · KES {self.amount:,.0f} · {self.get_status_display()}"
+        where = self.transaction.reference if self.transaction_id else f"Deposit by {self.payer.email}"
+        return f"{where} · KES {self.amount:,.0f} · {self.get_status_display()}"
 
     @property
     def is_pending(self):

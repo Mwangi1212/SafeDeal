@@ -54,6 +54,7 @@ export const LEGAL_DOCS = {
         list: [
           'Your wallet shows your available balance, protected funds, pending releases and refunds, fees and the full history of your money on SafeDeal. Every figure is calculated from SafeDeal\'s ledger of money movements.',
           'Protected funds (a buyer\'s payment held on a deal) and pending releases or refunds are not available money: they can\'t be withdrawn, transferred or spent.',
+          'You can deposit money into your wallet from M-Pesa. A deposit is added to your available balance once M-Pesa confirms it, and you can use it to pay for a deal or withdraw it.',
           'You can withdraw your available balance to the M-Pesa number on your own account only. A withdrawal that M-Pesa can\'t complete is returned to your available balance.',
         ],
       },

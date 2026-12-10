@@ -239,6 +239,9 @@ def check_code(user, purpose, code):
     if not user.email_verified:  # typing a code we emailed proves the address
         user.email_verified = True
         user.save(update_fields=["email_verified"])
+        from apps.transactions.services import link_seller_invitations
+
+        link_seller_invitations(user)  # deals a buyer sent to this email before they joined
 
 
 # ---------------------------------------------------------------------------

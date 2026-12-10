@@ -13,6 +13,13 @@ export const startPayment = (reference, phoneNumber) =>
 /** The payment's current status: pending, success, failed or cancelled. */
 export const fetchPayment = (id) => api.get(`/payments/${id}/`).then((r) => r.data)
 
-/** Test mode only: stand in for the buyer approving or declining on their phone. Returns the deal. */
+/** Pay the deal's total from my available wallet balance. Returns the deal. */
+export const payFromWallet = (reference) =>
+  api.post(`/transactions/${reference}/pay-from-wallet/`).then((r) => r.data)
+
+/**
+ * Test mode only: stand in for the person approving or declining on their phone.
+ * Returns the deal, or for a wallet deposit { payment, wallet }.
+ */
 export const simulatePayment = (id, approve) =>
   api.post(`/payments/${id}/simulate/`, { approve }).then((r) => r.data)

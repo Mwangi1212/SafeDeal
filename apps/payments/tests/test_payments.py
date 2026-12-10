@@ -204,7 +204,7 @@ class MpesaModeTests(DealTestCase):
         return res.json()
 
     def callback(self, body, secret="callback-secret"):
-        return self.client.post(f"/api/payments/mpesa/{secret}/stk/", body, content_type="application/json")
+        return self.client.post(f"/api/payments/callbacks/{secret}/stk/", body, content_type="application/json")
 
     def test_stk_push_request(self):
         payment = self.start()
@@ -212,7 +212,7 @@ class MpesaModeTests(DealTestCase):
         kwargs = self.stk_push.call_args.kwargs
         self.assertEqual((kwargs["phone"], kwargs["amount"], kwargs["account_reference"]),
                          ("+254712345678", Decimal("45225"), self.ref))
-        self.assertTrue(kwargs["callback_url"].endswith("/api/payments/mpesa/callback-secret/stk/"))
+        self.assertTrue(kwargs["callback_url"].endswith("/api/payments/callbacks/callback-secret/stk/"))
 
     def test_success_callback_secures_payment(self):
         self.start()
@@ -310,7 +310,7 @@ class MpesaModeTests(DealTestCase):
         body = {"Result": {"ResultType": 0, "ResultCode": 0, "ResultDesc": "ok",
                            "OriginatorConversationID": str(payout.reference), "ConversationID": "AG_1",
                            "TransactionID": "TLP777"}}
-        self.client.post("/api/payments/mpesa/callback-secret/b2c/result/", body, content_type="application/json")
+        self.client.post("/api/payments/callbacks/callback-secret/b2c/result/", body, content_type="application/json")
         payout.refresh_from_db()
         self.assertEqual((payout.status, payout.mpesa_receipt), ("success", "TLP777"))
         wallet = self.client_for(self.seller).get("/api/wallet/").json()
@@ -353,3 +353,76 @@ class MpesaHelpersTests(TestCase):
         with self.settings(**MPESA_KEYS):
             self.assertEqual(services.payment_mode(), "mpesa")
             self.assertEqual(services.payout_mode(), "manual")
+
+
+class WalletDepositAndPayTests(DealTestCase):
+    """Deposit from M-Pesa into the wallet, then pay a deal from the wallet."""
+
+    def setUp(self):
+        super().setUp()
+        self.ref = self.accepted_deal()
+        self.buyer_client = self.client_for(self.buyer)
+
+    def deposit(self, amount, phone="0712345678"):
+        return self.buyer_client.post("/api/wallet/deposit/", {"amount": amount, "phone_number": phone}, format="json")
+
+    def approve(self, payment_id, approve=True):
+        return self.buyer_client.post(f"/api/payments/{payment_id}/simulate/", {"approve": approve}, format="json")
+
+    def test_deposit_adds_to_available(self):
+        payment = self.deposit(50000).json()
+        self.assertEqual((payment["purpose"], payment["status"], payment["deal"]), ("deposit", "pending", None))
+        result = self.approve(payment["id"]).json()
+        self.assertEqual(result["payment"]["status"], "success")
+        self.assertEqual(result["wallet"]["available"], "50000.00")
+        self.assertEqual(result["wallet"]["deposited"], "50000.00")
+        kinds = [h["kind"] for h in self.buyer_client.get("/api/wallet/history/").json()["results"]]
+        self.assertIn("deposit_received", kinds)
+        from apps.wallet.services import assert_ledger_balances
+
+        assert_ledger_balances()
+
+    def test_declined_deposit_adds_nothing(self):
+        payment = self.deposit(1000).json()
+        result = self.approve(payment["id"], approve=False).json()
+        self.assertEqual(result["payment"]["status"], "cancelled")
+        self.assertEqual(result["wallet"]["available"], "0.00")
+
+    def test_deposit_limits(self):
+        self.assertEqual(self.deposit(5).status_code, 400)
+        self.assertEqual(self.deposit(10.5).status_code, 400)
+        self.assertEqual(self.deposit(200000).status_code, 400)
+        self.assertEqual(self.deposit(100, phone="+442079460958").status_code, 400)
+
+    def test_pay_deal_from_wallet(self):
+        res = self.buyer_client.post(f"/api/transactions/{self.ref}/pay-from-wallet/")
+        self.assertEqual(res.status_code, 400)  # nothing in the wallet yet
+        self.assertIn("Your wallet has KES 0", res.json()["detail"])
+
+        self.approve(self.deposit(50000).json()["id"])
+        deal = self.buyer_client.get(f"/api/transactions/{self.ref}/").json()
+        self.assertEqual(deal["payment"]["wallet_available"], "50000.00")
+        deal = self.buyer_client.post(f"/api/transactions/{self.ref}/pay-from-wallet/").json()
+        self.assertEqual(deal["status"], "awaiting_dispatch")
+        self.assertEqual(deal["payment"]["attempts"][0]["provider"], "wallet")
+        wallet = self.buyer_client.get("/api/wallet/").json()
+        self.assertEqual((wallet["available"], wallet["protected"]), ("4775.00", "45225.00"))
+        # Paying twice is refused.
+        self.assertEqual(self.buyer_client.post(f"/api/transactions/{self.ref}/pay-from-wallet/").status_code, 400)
+
+    def test_only_the_buyer_pays_from_wallet(self):
+        res = self.client_for(self.seller).post(f"/api/transactions/{self.ref}/pay-from-wallet/")
+        self.assertEqual(res.status_code, 400)
+
+    def test_works_with_a_real_session_sign_in(self):
+        """Through a browser session request.user is a lazy object, not a User."""
+        from rest_framework.test import APIClient
+
+        client = APIClient()
+        client.force_login(self.buyer)
+        res = client.post("/api/wallet/deposit/", {"amount": 50000, "phone_number": "0712345678"}, format="json")
+        self.assertEqual(res.status_code, 201, res.content)
+        client.post(f"/api/payments/{res.json()['id']}/simulate/", {"approve": True}, format="json")
+        res = client.post(f"/api/transactions/{self.ref}/pay-from-wallet/")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.json()["status"], "awaiting_dispatch")

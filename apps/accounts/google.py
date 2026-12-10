@@ -135,6 +135,9 @@ def find_or_link(profile):
     user.email_verified = True
     user.save(update_fields=["google_sub", "email_verified"])
     logger.info("Linked a Google account to user %s.", user.pk)
+    from apps.transactions.services import link_seller_invitations
+
+    link_seller_invitations(user)
     return user
 
 
@@ -178,4 +181,7 @@ def create_account(profile, *, first_name, last_name, phone_number, role):
     except IntegrityError:
         # Two tabs finishing at once, or the phone was taken a moment ago.
         raise GoogleAuthError("This account or phone number was just registered. Please sign in instead.") from None
+    from apps.transactions.services import link_seller_invitations
+
+    link_seller_invitations(user)  # deals a buyer sent to this email before they joined
     return user

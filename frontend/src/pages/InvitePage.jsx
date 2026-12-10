@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { parseApiError } from '../api/errors.js'
-import { acceptInvitation, declineInvitation, fetchInvitation } from '../api/transactions.js'
+import { acceptInvitation, declineInvitation, fetchInvitation, fetchInvitationPreview } from '../api/transactions.js'
 import FormAlert from '../components/forms/FormAlert.jsx'
 import { Deadline, FeeBreakdown } from '../components/transactions/DealParts.jsx'
 import './invite.css'
@@ -10,13 +10,15 @@ import EmptyState from '../components/ui/EmptyState.jsx'
 import { LoadingRegion, SkeletonText } from '../components/ui/Skeleton.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import usePageTitle from '../hooks/usePageTitle.js'
+import { formatKES } from '../utils/format.js'
 import '../components/transactions/transactions.css'
 
 /**
  * /deal/:token — the link a buyer or seller sends to the other side.
  *
- * Signed out: explain what it is and offer log in / sign up; both bring the
- * person back here afterwards. Signed in: show the terms and, when the server
+ * Signed out (often a seller who got the link by email and has no account
+ * yet): show who invited them, to what and for how much, then sign up or
+ * sign in; both bring the person back here afterwards. Signed in: show the terms and, when the server
  * says they may, Accept / Decline. Every rule (role, expiry, one use) is
  * decided by the server; this page only explains its answer.
  *
@@ -36,6 +38,12 @@ export default function InvitePage() {
   const [declining, setDeclining] = useState(false)
   const [reason, setReason] = useState('')
   const [declined, setDeclined] = useState('')
+  const [preview, setPreview] = useState(null)
+
+  useEffect(() => {
+    if (status === 'authenticated' || status === 'loading') return
+    fetchInvitationPreview(token).then(setPreview).catch(() => setPreview(false))
+  }, [token, status])
 
   useEffect(() => {
     if (status !== 'authenticated') return
@@ -81,16 +89,42 @@ export default function InvitePage() {
 
   if (status === 'loading') return shell(<LoadingRegion label="Loading…"><div className="sd-card p-4"><SkeletonText lines={4} /></div></LoadingRegion>)
 
-  // Signed out: a warm welcome, then sign in or join (they come back here).
+  // Signed out: a warm welcome with the deal, then sign up or sign in (they come back here).
   if (status !== 'authenticated') {
+    const p = preview || null
+    const forSeller = p?.invited_side === 'seller'
+    const role = p?.invited_side === 'seller' || p?.invited_side === 'buyer' ? p.invited_side : ''
+    const action = p?.creator_side === 'agent' ? 'arranged a deal for you'
+      : p?.creator_side === 'buyer' ? 'would like to buy from you' : 'would like to sell to you'
+    const signUp = (
+      <Link to={role ? `/register?role=${role}` : '/register'} state={{ from: pathname }} className="btn btn-primary btn-lg">
+        Create a free account
+      </Link>
+    )
+    const signIn = (
+      <Link to="/login" state={{ from: pathname }} className={`btn btn-${p?.has_account ? 'primary' : 'outline-primary'} btn-lg`}>
+        Sign in to view the deal
+      </Link>
+    )
     return shell(
       <div className="sd-welcome">
         <span className="sd-welcome__seal" aria-hidden="true"><i className="bi bi-shield-check" /></span>
         <p className="sd-welcome__eyebrow">You&apos;re invited</p>
-        <h1>Someone would like to make a safe deal with you</h1>
+        {p ? (
+          <>
+            <h1>{p.invitee_first_name ? `Hi ${p.invitee_first_name}, ` : ''}{p.inviter} {action}</h1>
+            <div className="sd-welcome__deal">
+              <span className="sd-welcome__deal-title">{p.title}</span>
+              <span className="sd-welcome__deal-price sd-figure">{formatKES(p.amount)}</span>
+            </div>
+            {!p.is_open && <FormAlert type="warning">This invitation is no longer open.</FormAlert>}
+          </>
+        ) : (
+          <h1>Someone would like to make a safe deal with you</h1>
+        )}
         <p className="sd-welcome__lead">
           SafeDeal holds the payment until the item is delivered, so both of you are protected.
-          Sign in or create a free account to see the deal.
+          {p?.has_account ? ' Sign in to see the full deal and reply.' : ' You don\'t need an account yet: create a free one to see the full deal and reply.'}
         </p>
         <ul className="sd-welcome__points">
           <li><i className="bi bi-lock" aria-hidden="true" /> The money is held by SafeDeal, not a stranger</li>
@@ -98,10 +132,13 @@ export default function InvitePage() {
           <li><i className="bi bi-hand-thumbs-up" aria-hidden="true" /> Free to join, and you can say no</li>
         </ul>
         <div className="sd-welcome__actions">
-          <Link to="/login" state={{ from: pathname }} className="btn btn-primary btn-lg">Sign in to view the deal</Link>
-          <Link to="/register" state={{ from: pathname }} className="btn btn-outline-primary btn-lg">Create a free account</Link>
+          {p?.has_account ? <>{signIn}{signUp}</> : <>{signUp}{signIn}</>}
         </div>
-        <p className="sd-welcome__small">Use the email address the invitation was sent to.</p>
+        <p className="sd-welcome__small">
+          {forSeller && p.invitee_email
+            ? <>Use <strong>{p.invitee_email}</strong>, the email this invitation was sent to{p.has_account ? '' : ', and choose “Seller”'}.</>
+            : 'Use the email address the invitation was sent to.'}
+        </p>
       </div>,
     )
   }

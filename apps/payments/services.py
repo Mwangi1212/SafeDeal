@@ -13,6 +13,11 @@ Paying in (buyer -> SafeDeal):
      money is protected on the deal, the deal moves to "payment secured"
      and the seller's dispatch clock starts. A failure is recorded too.
 
+Deposits (user's M-Pesa -> their wallet): start_deposit() sends an STK
+Push for an amount the user chooses; on success the money goes to their
+available balance. It can then pay for a deal (pay_from_wallet) or be
+withdrawn.
+
 Withdrawals (wallet -> user's M-Pesa), started by wallet.withdraw():
   send_payout() makes the B2C request only after the database change is
   saved (on_commit), so a rolled-back withdrawal can never send money.
@@ -33,6 +38,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction as db_transaction
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.accounts.phone import normalize_phone
 from apps.transactions import services as deals
 from apps.transactions.models import Side, TransactionStatus
@@ -49,6 +55,9 @@ QUERY_AFTER_SECONDS = 10
 # ...and give up on it after this long: STK prompts expire on the phone
 # after about a minute.
 ABANDON_AFTER_SECONDS = 5 * 60
+# Deposit limits, whole shillings. M-Pesa itself caps one payment.
+MIN_DEPOSIT = Decimal("10")
+MAX_DEPOSIT = Decimal("150000")
 
 
 class PaymentError(Exception):
@@ -66,7 +75,9 @@ def payout_mode():
 
 
 def callback_url(path):
-    return f"{settings.MPESA_CALLBACK_BASE_URL}/api/payments/mpesa/{settings.MPESA_CALLBACK_SECRET}/{path}/"
+    """Where Safaricom sends results. The path avoids words such as "mpesa"
+    and "safaricom", which Daraja refuses in callback URLs."""
+    return f"{settings.MPESA_CALLBACK_BASE_URL}/api/payments/callbacks/{settings.MPESA_CALLBACK_SECRET}/{path}/"
 
 
 def _simulated_receipt():
@@ -92,9 +103,7 @@ def pending_payment(deal):
     return deal.payments.filter(status=Payment.Status.PENDING, created_at__gte=cutoff).first()
 
 
-def start_payment(user, deal, phone_number):
-    """Send the M-Pesa PIN prompt for the deal's total to `phone_number`.
-    Returns the Payment (status pending)."""
+def _mpesa_phone(phone_number):
     try:
         phone = normalize_phone(phone_number)
         mpesa.msisdn(phone)  # must be a Kenyan mobile number
@@ -102,6 +111,37 @@ def start_payment(user, deal, phone_number):
         raise PaymentError(error.messages[0]) from None
     except mpesa.MpesaError as error:
         raise PaymentError(str(error)) from None
+    return phone
+
+
+def _send_prompt(payment, account_reference, description):
+    """Ask Safaricom to show the PIN prompt for a new payment. On refusal
+    the payment is saved as failed and the reason returned (the caller
+    raises it after the database change is saved)."""
+    if payment.provider != Provider.MPESA:
+        return None
+    refused = None
+    try:
+        ids = mpesa.stk_push(
+            phone=payment.phone_number, amount=payment.amount, account_reference=account_reference,
+            description=description, callback_url=callback_url("stk"),
+        )
+    except mpesa.MpesaError as error:
+        refused = str(error)
+        payment.status = Payment.Status.FAILED
+        payment.result_desc = refused[:255]
+        payment.completed_at = timezone.now()
+    else:
+        payment.merchant_request_id = ids["merchant_request_id"]
+        payment.checkout_request_id = ids["checkout_request_id"]
+    payment.save()
+    return refused
+
+
+def start_payment(user, deal, phone_number):
+    """Send the M-Pesa PIN prompt for the deal's total to `phone_number`.
+    Returns the Payment (status pending)."""
+    phone = _mpesa_phone(phone_number)
 
     deal = deals.process_if_overdue(deal)
     refused = None
@@ -118,23 +158,75 @@ def start_payment(user, deal, phone_number):
             transaction=deal, payer=user, phone_number=phone,
             amount=deal.fees()["buyer_pays"], provider=payment_mode(),
         )
-        if payment.provider == Provider.MPESA:
-            try:
-                ids = mpesa.stk_push(
-                    phone=phone, amount=payment.amount, account_reference=deal.reference,
-                    description="SafeDeal", callback_url=callback_url("stk"),
-                )
-            except mpesa.MpesaError as error:
-                # Keep the failed attempt on record: raise only after saving it.
-                refused = str(error)
-                payment.status = Payment.Status.FAILED
-                payment.result_desc = refused[:255]
-                payment.completed_at = timezone.now()
-            else:
-                payment.merchant_request_id = ids["merchant_request_id"]
-                payment.checkout_request_id = ids["checkout_request_id"]
-            payment.save()
+        # Keep a refused attempt on record: raise only after saving it.
+        refused = _send_prompt(payment, deal.reference, "SafeDeal")
         logger.info("Payment %s started for deal %s (%s).", payment.reference, deal.reference, payment.provider)
+    if refused:
+        raise PaymentError(refused)
+    return payment
+
+
+def pay_from_wallet(user, deal):
+    """Pay the deal's total from the buyer's available wallet balance. No
+    M-Pesa prompt: the money moves inside the ledger at once and is
+    protected on the deal exactly like an M-Pesa payment. Returns the deal."""
+    deal = deals.process_if_overdue(deal)
+    with db_transaction.atomic():
+        # Lock the buyer's row: a withdrawal at the same moment can't spend the same money.
+        user = User.objects.select_for_update().get(pk=user.pk)
+        deal = deals.lock_deal(deal)
+        problem = check_can_pay(user, deal)
+        if problem:
+            raise PaymentError(problem)
+        if pending_payment(deal):
+            raise PaymentError("An M-Pesa payment for this deal is in progress. Finish or cancel it first.")
+        total = deal.fees()["buyer_pays"]
+        available = wallet.balance(user, wallet.Account.AVAILABLE)
+        if available < total:
+            raise PaymentError(f"Your wallet has {wallet._money(available)}. This deal needs {wallet._money(total)}.")
+        payment = Payment.objects.create(
+            transaction=deal, payer=user, phone_number="", amount=total, provider=Provider.WALLET,
+            status=Payment.Status.SUCCESS, result_code=0, result_desc="Paid from the SafeDeal wallet.",
+            completed_at=timezone.now(),
+        )
+        wallet.record_wallet_payment(payment, deal)
+        deals.payment_secured(deal, payment)
+    return deal
+
+
+# --- Deposits -------------------------------------------------------------------
+
+def pending_deposit(user):
+    cutoff = timezone.now() - deals.PAYMENT_GRACE
+    return Payment.objects.filter(
+        payer=user, purpose=Payment.Purpose.DEPOSIT, status=Payment.Status.PENDING, created_at__gte=cutoff,
+    ).first()
+
+
+def start_deposit(user, phone_number, amount):
+    """Send an M-Pesa PIN prompt to add `amount` to the user's wallet."""
+    try:
+        amount = Decimal(str(amount))
+    except Exception:
+        raise PaymentError("Enter the amount as a number, for example 1500.") from None
+    if amount != amount.to_integral_value() or amount <= 0:
+        raise PaymentError("Enter a whole number of shillings.")
+    if amount < MIN_DEPOSIT:
+        raise PaymentError(f"The smallest deposit is KES {MIN_DEPOSIT:,.0f}.")
+    if amount > MAX_DEPOSIT:
+        raise PaymentError(f"The largest deposit is KES {MAX_DEPOSIT:,.0f}.")
+    phone = _mpesa_phone(phone_number)
+    with db_transaction.atomic():
+        user = User.objects.select_for_update().get(pk=user.pk)
+        busy = pending_deposit(user)
+        if busy:
+            return busy  # one prompt at a time
+        payment = Payment.objects.create(
+            purpose=Payment.Purpose.DEPOSIT, transaction=None, payer=user, phone_number=phone,
+            amount=amount, provider=payment_mode(),
+        )
+        refused = _send_prompt(payment, "SafeDeal", "Wallet deposit")
+        logger.info("Deposit %s started (%s).", payment.reference, payment.provider)
     if refused:
         raise PaymentError(refused)
     return payment
@@ -207,6 +299,9 @@ def finish_payment(payment, *, result_code, result_desc="", receipt="", amount=N
 
     payment.status = Payment.Status.SUCCESS
     payment.save()
+    if payment.purpose == Payment.Purpose.DEPOSIT:
+        wallet.record_deposit(payment)
+        return payment
     deal = deals.lock_deal(payment.transaction)
     if deal.status == TransactionStatus.AWAITING_PAYMENT:
         wallet.record_payment(payment, deal)

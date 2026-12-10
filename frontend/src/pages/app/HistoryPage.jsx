@@ -106,7 +106,6 @@ export default function HistoryPage() {
       <div className="sd-page-header">
         <div>
           <h1>History</h1>
-          <p>Everything that happened on your transactions, newest first. This record cannot be edited.</p>
         </div>
       </div>
 
@@ -126,9 +125,7 @@ export default function HistoryPage() {
           action={user?.role !== 'agent'
             ? <Link to="/transactions/new" className="btn btn-primary">Create a transaction</Link>
             : null}
-        >
-          When you create, accept or cancel a deal, each step is recorded here with the date and time.
-        </EmptyState>
+        />
       )}
 
       {list.items?.length > 0 && (

@@ -10,9 +10,11 @@ M-Pesa number. Until real M-Pesa credentials are set, the app runs in
 **test mode** and no real money moves (see "M-Pesa payments").
 
 What's in it: email + code sign-in and "Continue with Google"; buyer, seller
-and agent accounts; deals with invitation links; M-Pesa payments; delivery
-tracking; disputes; a wallet with a permanent ledger; personal share and
-invite links; notifications and history.
+and agent accounts; deals with secure seller invitations sent by email; a
+0.5% fee paid by the buyer; M-Pesa payments; a step-by-step deal progress
+tracker; delivery tracking; disputes; a wallet with a permanent ledger (and
+a balance you can hide); personal share and invite links; cancellation
+emails; notifications and history. All messages to users go by email.
 
 ## Architecture: a monolith
 
@@ -38,12 +40,13 @@ SafeDeal/
 ├── .env.example            # template for environment variables (no secrets)
 ├── config/                 # Django project: settings, root URLs, SPA view
 ├── apps/                   # Django domain apps
-│   ├── accounts/           # custom User (email login), auth, profiles
-│   ├── transactions/       # deals, state machine, audit trail
-│   ├── payments/           # simulated escrow; provider-ready (e.g. M-Pesa)
+│   ├── accounts/           # custom User (email login), Google sign-in, profiles
+│   ├── transactions/       # deals, seller invitations, state machine, timeline, share links
+│   ├── payments/           # M-Pesa Daraja (STK Push, B2C) + test mode
+│   ├── wallet/             # double-entry ledger, balances, withdrawals
 │   ├── shipments/          # dispatch, courier, tracking, delivery
 │   ├── disputes/           # disputes, evidence, admin review
-│   └── notifications/      # in-app notifications (email/SMS later)
+│   └── notifications/      # in-app notifications + emails (invitation, cancellation)
 ├── templates/              # Django templates (fallback pages)
 └── frontend/               # React + Vite source
     ├── index.html
@@ -52,8 +55,9 @@ SafeDeal/
         ├── api/            # Axios client (CSRF + session cookie)
         ├── components/     # reusable UI (Navbar, StatusBadge, …)
         ├── context/        # AuthContext, …
+        ├── hooks/          # e.g. useHiddenBalance (hide/show balance)
         ├── pages/          # route-level pages
-        └── styles/         # design tokens (theme.css)
+        └── styles/         # theme.css (design tokens), polish.css (shared look)
 ```
 
 ## Prerequisites
@@ -101,8 +105,8 @@ Open http://localhost:8000 — Django serves the API and the React app together.
 
 ## Sending real email
 
-SafeDeal emails sign-in codes, sign-up verification codes and password-reset
-links. By default these are **not sent**: Django's console backend prints
+SafeDeal emails sign-in codes, sign-up verification codes, password-reset
+links, seller invitations and "deal cancelled" notices. By default these are **not sent**: Django's console backend prints
 each email in the `runserver` terminal, which is enough for development.
 Copy the code from there.
 
@@ -280,14 +284,25 @@ A deal is between one buyer and one seller. The buyer, the seller, or an
 **agent** (a broker arranging the deal for both of them) creates it at
 **New transaction** (fill in → review → confirm).
 
-- **A buyer** fills in **Seller details** (name, email, optional phone).
-  SafeDeal emails the seller a secure invitation link (`/deal/<token>`).
+- **A buyer** fills in **Seller details**: the seller's name and email (no
+  phone number needed). SafeDeal emails the seller a secure invitation link
+  (`/deal/<token>`). The seller doesn't need to be signed in, or even have
+  an account: opening the link signed out shows who invited them, the item
+  and the price, then **Create a free account** (with "Seller" already
+  chosen) or **Sign in**, and brings them back to the invitation. As soon
+  as they confirm that email address (or sign up with Google using it), the
+  deal also appears on their dashboard.
   Only an account signed in **with that email** can accept, once, before the
   link expires (`TRANSACTION_ACCEPT_HOURS`, 72 h by default). If the email
   already belongs to a seller account, the deal also appears on their
   dashboard straight away. The buyer sees the invitation's status (pending,
   accepted, declined, expired) on the deal page. Accounts are never created
   automatically, so there are no duplicates.
+  The seller opens a welcoming invitation page that greets them by name,
+  shows the item, price and dispatch time, explains in four steps what
+  accepting means, and offers **Accept the deal** or **No thanks**. When a
+  deal link is pasted into WhatsApp or similar, its preview never shows the
+  item or price.
 - **A seller** shares the invitation link with the buyer themselves.
 - **An agent** gets two links: one for the buyer and one for the seller.
 
@@ -313,8 +328,16 @@ timeline, which can't be edited, and everyone on the deal sees it. The
 rules live in `apps/transactions/services.py`; the page only shows the
 buttons the server allows.
 
+**Progress tracker:** every deal page shows where the deal is, in nine
+stages: Deal created → Seller (or Buyer) invited → accepted → Payment
+pending → Payment confirmed → Dispatched → Delivered → Buyer confirmed →
+Completed. A cancelled, refunded or disputed deal shows a note saying where
+it stopped. Dispatching never releases the money; only the buyer's
+confirmation (or the end of the 48 h inspection time) does.
+
 **Fee:** SafeDeal's fee is **0.5%**, always paid by the buyer on top of the
-price (the seller receives the full price). Change it with
+price (the seller receives the full price). The deal shows three lines:
+**Price**, **SafeDeal fee (0.5%)** and **Total the buyer pays**. Change it with
 `TRANSACTION_FEE_PERCENT` (an environment variable, or `config/settings.py`);
 the frontend reads it from the API, so nothing else needs changing. Each
 deal keeps the fee percentage it was created with. Fees are rounded to whole
@@ -331,8 +354,12 @@ python manage.py process_deadlines
 
 ### Personal links ("Share my link")
 
-Sellers and agents have one personal link, `/pay/<code>`, in the sidebar
-under **Share my link**. They post it once (WhatsApp status, Instagram bio,
+Sellers and agents have one personal link, `/pay/<code>`, on the **Share
+my link** page (in the sidebar, just above **Log out**). The page shows the
+link with **Copy** and share buttons (WhatsApp, Telegram, the phone's own
+messages app, email, and on phones the system share sheet); they send only
+the link, with no extra message. These open the user's own apps, so they
+cost SafeDeal nothing. They post it once (WhatsApp status, Instagram bio,
 Jiji or Marketplace listings) and it works for every buyer. A buyer who
 opens it signs in or signs up, enters what they're buying and the price,
 and that starts a protected deal:
@@ -347,15 +374,31 @@ Buyers don't need a link to buy: they can sign up and create deals
 themselves. Instead, **buyers (and accounts without a role) get an invite
 link**, `/join/<code>`, on the same page: a "your friend invited you to
 SafeDeal" page that leads to a free sign-up. Whoever signs up through any
-personal link is recorded as invited by its owner (`User.referred_by`), and
-"Share my link" shows how many friends joined. Code: `apps/transactions/sharing.py`.
+personal link is recorded as invited by its owner (`User.referred_by`).
+Code: `apps/transactions/sharing.py`.
 
 ## Wallet and ledger
 
-Every user has a **Wallet** (sidebar). It shows the available balance,
+Every user has a **Wallet** (sidebar), with **Deposit** and **Withdraw**
+buttons on the wallet card:
+
+- **Deposit** adds money from M-Pesa: enter an amount (KES 10–150,000) and
+  your M-Pesa number, approve the STK Push prompt on your phone, and the
+  money lands in **Available**. A buyer can then pay a deal with **Pay from
+  wallet** on the deal page (no prompt needed), or withdraw it again.
+- **Withdraw** sends available money to your own registered M-Pesa number.
+
+The same wallet card sits at the top of the **Dashboard**, the only place
+on the dashboard that shows balances, with Deposit and Withdraw shortcuts.
+It shows what matters for your role next to the available balance: a
+**buyer** sees **Protected funds** (their payments held on deals), a
+**seller** sees **Held for you** (money they'll receive once the buyer
+confirms); an agent sees either only if they have some. The eye button hides the amounts (`KES ••••••`) and shows them
+again; the choice is remembered on that device and applies on both pages.
+The Wallet page shows the available balance,
 protected funds, money held for them on deals they're selling, pending
 releases and refunds, withdrawals in progress, totals (completed deals,
-releases, refunds, fees paid, withdrawn) and the full history.
+releases, refunds, deposits, fees paid, withdrawn) and the full history.
 
 Code: `apps/wallet/`. There is **no balance field**: balances are added up
 from a double-entry ledger (`Journal` + `LedgerEntry`), where each journal's
@@ -365,7 +408,9 @@ it in the admin under *Wallet and ledger*.
 | Event | Ledger movement |
 |-------|-----------------|
 | Buyer's payment succeeds | *payment received* (M-Pesa → incoming), then *funds protected* (incoming → buyer's protected funds on the deal) |
-| Payment fails or is cancelled | *payment failed* (recorded, no money moves) |
+| Payment or deposit fails or is cancelled | *payment failed* (recorded, no money moves) |
+| Deposit succeeds | *deposit from M-Pesa* (M-Pesa → the user's available) |
+| Buyer pays a deal from the wallet | *paid from wallet* (buyer's available → protected funds on the deal) |
 | Buyer confirms / inspection ends / dispute released | deal becomes **release pending**; *release initiated* (protected → seller's pending release + fee pending); *release confirmed* (→ seller's available) and *transaction fee*; only then is the deal **completed** |
 | Refund (seller refunds, missed dispatch, dispute refund) | *refund initiated* (protected → buyer's pending refund); *refund confirmed* (→ buyer's available); deal **refunded** |
 | Withdrawal | *withdrawal requested* (available → withdrawing); *withdrawal sent* (→ M-Pesa) or *withdrawal failed* (money back to available) |
@@ -381,16 +426,17 @@ mode, or staff (manual mode).
 ## M-Pesa payments
 
 Code: `apps/payments/` (`mpesa.py` talks to Safaricom, `services.py` holds
-the rules). The escrow ledger is two tables: **Payments** (buyer → SafeDeal)
-and **Payouts** (SafeDeal → seller, or back to the buyer), both visible in
-the admin.
+the rules). Two tables record money moving: **Payments** (into SafeDeal: a
+buyer paying a deal, or anyone depositing into their wallet) and **Payouts**
+(releases, refunds and withdrawals), both visible in the admin.
 
 1. **Paying in (STK Push).** The buyer clicks *Pay* on the deal page; the
    server asks Safaricom to show an M-Pesa PIN prompt on the buyer's phone.
-   Safaricom then calls `/api/payments/mpesa/<secret>/stk/` with the result.
+   Safaricom then calls `/api/payments/callbacks/<secret>/stk/` with the result.
    The page also checks every few seconds, and after 10 seconds the server
    asks Safaricom directly (STK Push Query), so payments still complete on
-   a laptop that Safaricom can't call back.
+   a laptop that Safaricom can't call back. **Wallet deposits** use the
+   same STK Push, for an amount the user chooses.
 2. **Withdrawals (B2C).** Released and refunded money goes into the user's
    SafeDeal wallet (see "Wallet and ledger"). A withdrawal sends it to their
    own M-Pesa number. The request goes to Safaricom only after the database
@@ -420,11 +466,29 @@ the admin.
    one, payments in still complete through the status check, but B2C results
    won't arrive. On Render the site's own address is used.
 
+The callback path is `/api/payments/callbacks/<secret>/…`: it avoids the
+words "mpesa" and "safaricom", which Daraja refuses in callback URLs.
 `MPESA_CALLBACK_SECRET` (defaults to a value derived from `DJANGO_SECRET_KEY`)
 is part of the callback path, so only Safaricom, who is given the URL, can
 reach those endpoints. For live payments set `MPESA_ENV=production` with
 your own paybill/till and credentials from Safaricom. **Before handling
 real money, get legal advice on holding funds for others in Kenya.**
+
+## Look and feel
+
+The design is warm and hand-made rather than glossy: a cream background,
+flat solid colours (no glows or gradient text), **Fraunces** (a serif) for
+headings and **Inter** for body text. Tokens are in
+`frontend/src/styles/theme.css`; shared styling in `styles/polish.css`.
+
+- **Home page:** the SafeDeal logo draws itself, the name appears letter by
+  letter, then the tagline *"Your money is safe until your deal is done."*
+  Below: a buyer–seller chat example, "Sound familiar?" notes, how it works,
+  sections for buyers and sellers, and the fee.
+- Wording on the wallet and payment screens is kept short, and there are no
+  (i) info icons.
+- Shared links (home page, deal, `/pay`, `/join`) get Open Graph previews,
+  added server-side in `config/views.py`.
 
 ## Deployment (Render)
 
@@ -474,3 +538,10 @@ payments on Render, add the `MPESA_*` variables from `.env.production.example`.
 ```bash
 .venv/bin/python manage.py test
 ```
+
+The suite (217 tests) covers sign-in, roles, the deal rules and deadlines,
+seller invitations (only the invited email can accept, once, before
+expiry; decline; expiry), cancellation emails without duplicates, the fee,
+M-Pesa payments and withdrawals, the ledger always balancing, share links,
+and that people outside a deal can't see it. One test prints
+`OSError: SMTP down` on purpose: it checks SafeDeal copes when email fails.

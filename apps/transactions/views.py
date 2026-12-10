@@ -12,6 +12,7 @@
   POST /api/transactions/<reference>/confirm/   buyer: all good, release the payment
   POST /api/transactions/<reference>/refund/    seller: can't deliver, refund the buyer
   GET  /api/transactions/invite/<token>/        preview an invitation (signed in)
+  GET  /api/transactions/invite/<token>/preview/  public: who invited you, to what (no sign-in)
   POST /api/transactions/invite/<token>/accept/
   POST /api/transactions/invite/<token>/decline/
   GET  /api/share/me/                           my personal link (sellers and agents)
@@ -33,9 +34,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import services, sharing
-from .models import OPEN_STATUSES, Transaction, TransactionEvent, TransactionStatus
+from .models import OPEN_STATUSES, Side, Transaction, TransactionEvent, TransactionStatus
 from .serializers import (
     ActivitySerializer,
+    money,
     CreateDealSerializer,
     DealSerializer,
     InvitationSerializer,
@@ -227,6 +229,41 @@ class InvitationView(APIView):
         if deal.side_of(request.user) and deal.created_by_id != request.user.pk:
             return Response({"reference": deal.reference, "already_joined": True})
         return Response(InvitationSerializer(deal, context={"request": request, "token": token}).data)
+
+
+class InvitationPreviewView(APIView):
+    """For someone who opens an invitation link before signing in, usually
+    a seller who got it by email and has no account yet. The token is the
+    secret that only the invitation's recipient holds, so it shows enough
+    to recognise the deal (who, what, how much), never contact details.
+    Link previews in chat apps don't use this: they stay generic
+    (config/views.py)."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request, token):
+        from apps.accounts.models import User
+
+        deal = services.process_if_overdue(invitation(token))
+        side = deal.side_for_token(token)
+        invite = getattr(deal, "seller_invitation", None)
+        emailed = invite is not None and side == Side.SELLER
+        inviter = deal.created_by
+        return Response({
+            "creator_side": deal.creator_side,
+            "invited_side": side.value if side else None,
+            "inviter": inviter.get_full_name() or "A SafeDeal user",
+            "title": deal.title,
+            "amount": money(deal.amount),
+            "total": money(deal.fees()["buyer_pays"]),
+            "is_open": deal.status == S.PENDING_ACCEPTANCE and not deal.is_overdue(),
+            "accept_by": deal.accept_by,
+            "invitee_first_name": invite.name.split()[0] if emailed and invite.name else "",
+            "invitee_email": services._mask_email(invite.email) if emailed else "",
+            # Sign in, or sign up? Only for the person the email was sent to.
+            "has_account": bool(emailed and User.objects.filter(email__iexact=invite.email).exists()),
+        })
 
 
 class InvitationAcceptView(APIView):

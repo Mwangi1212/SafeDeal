@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { parseApiError } from '../../api/errors.js'
-import { fetchWallet, fetchWalletHistory, withdraw } from '../../api/wallet.js'
+import { fetchPayment, simulatePayment } from '../../api/payments.js'
+import { deposit, fetchWallet, fetchWalletHistory, withdraw } from '../../api/wallet.js'
 import FormAlert from '../../components/forms/FormAlert.jsx'
 import EmptyState from '../../components/ui/EmptyState.jsx'
 import { LoadingRegion, SkeletonText } from '../../components/ui/Skeleton.jsx'
@@ -18,9 +19,10 @@ import './activity.css'
 import './wallet.css'
 
 /**
- * Wallet: balances, where the money is, totals, withdrawals and history.
+ * Wallet: balances, where the money is, totals, deposits, withdrawals and history.
  *
- * Only "Available" can be withdrawn. Protected funds (a buyer's money held on
+ * Deposit adds money from M-Pesa (an STK Push prompt) to "Available", from
+ * where it can pay for deals or be withdrawn. Only "Available" can be withdrawn. Protected funds (a buyer's money held on
  * a deal), money held for a seller, pending releases and refunds, and
  * withdrawals in progress are shown separately and can't be spent. Every
  * figure comes from the server's ledger; this page never calculates or
@@ -41,6 +43,8 @@ const KIND_LOOK = {
   payment_received: { icon: 'phone', tone: 'cocoa' },
   funds_protected: { icon: 'shield-lock', tone: 'sage' },
   payment_failed: { icon: 'x-circle', tone: 'clay' },
+  deposit_received: { icon: 'plus-circle', tone: 'sage' },
+  paid_from_wallet: { icon: 'shield-lock', tone: 'sage' },
   late_payment_credited: { icon: 'wallet2', tone: 'orange' },
   release_initiated: { icon: 'hourglass-split', tone: 'plum' },
   release_confirmed: { icon: 'cash-coin', tone: 'orange' },
@@ -95,16 +99,25 @@ function EyeToggle({ className = 'sd-eye' }) {
   )
 }
 
-/** The bank-card style hero: available balance and the withdraw form. */
-function WalletCard({ wallet, user, onWithdrawn }) {
+/** "+254712345678" -> "0712 345 678" for the phone box. */
+function localPhone(e164) {
+  if (!e164?.startsWith('+254') || e164.length !== 13) return e164 || ''
+  const local = `0${e164.slice(4)}`
+  return `${local.slice(0, 4)} ${local.slice(4, 7)} ${local.slice(7)}`
+}
+
+const POLL_MS = 4000
+const POLL_LIMIT_MS = 3 * 60 * 1000
+
+/** Withdraw available money to the user's own M-Pesa number. */
+function WithdrawForm({ wallet, onDone }) {
   const toast = useToast()
   const [amount, setAmount] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const available = Number(wallet.available)
-  const phone = user?.phone_number?.startsWith('+254')
-    ? `0${user.phone_number.slice(4, 7)} ••• ${user.phone_number.slice(-3)}`
-    : user?.phone_number || 'No phone number'
+
+  if (wallet.withdraw_blocked_reason) return <p className="mb-0 small">{wallet.withdraw_blocked_reason}</p>
 
   const submit = async (event) => {
     event.preventDefault()
@@ -120,13 +133,154 @@ function WalletCard({ wallet, user, onWithdrawn }) {
         ? `${formatKES(w.amount)} sent to ${w.phone}.`
         : `Withdrawal of ${formatKES(w.amount)} requested. You'll be notified when it is sent.`)
       setAmount('')
-      onWithdrawn(result.wallet)
+      onDone(result.wallet)
     } catch (err) {
       setError(parseApiError(err).formError)
     } finally {
       setBusy(false)
     }
   }
+
+  return (
+    <form onSubmit={submit} noValidate>
+      {error && <p className="sd-wcard__error" role="alert">{error}</p>}
+      <label htmlFor="withdraw-amount" className="form-label small fw-semibold mb-1">Withdraw to M-Pesa</label>
+      <div className="sd-wcard__row">
+        <input id="withdraw-amount" className="form-control" inputMode="numeric" type="number"
+          min={wallet.min_withdrawal} max={available} step="1" value={amount} autoFocus
+          onChange={(e) => setAmount(e.target.value)} placeholder="Amount in KES" />
+        <button type="button" className="btn sd-wcard__ghost" onClick={() => setAmount(String(available))}>All</button>
+        <button type="submit" className="btn sd-wcard__go" disabled={busy}>
+          {busy ? 'Sending…' : <>Withdraw <i className="bi bi-arrow-right" aria-hidden="true" /></>}
+        </button>
+      </div>
+      <p className="sd-wcard__note">To your own M-Pesa number.</p>
+    </form>
+  )
+}
+
+/** Add money from M-Pesa: an STK Push prompt, then wait for the PIN. */
+function DepositForm({ wallet, user, onDone }) {
+  const toast = useToast()
+  const [amount, setAmount] = useState('')
+  const [phone, setPhone] = useState(localPhone(user?.phone_number))
+  const [payment, setPayment] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const started = useRef(Date.now())
+  const simulated = payment?.provider === 'simulated'
+  // Latest callbacks, so the polling timer isn't restarted on every render.
+  const latestRef = useRef({ onDone, toast })
+  latestRef.current = { onDone, toast }
+
+  // A real prompt: ask the server every few seconds (it asks Safaricom when the callback is late).
+  useEffect(() => {
+    if (!payment || payment.status !== 'pending' || simulated) return undefined
+    started.current = Date.now()
+    const timer = setInterval(async () => {
+      try {
+        const latest = await fetchPayment(payment.id)
+        if (latest.status !== 'pending' || Date.now() - started.current > POLL_LIMIT_MS) {
+          clearInterval(timer)
+          setPayment(latest)
+          if (latest.status === 'success') {
+            latestRef.current.toast.success(`${formatKES(latest.amount)} added to your wallet.`)
+            latestRef.current.onDone(await fetchWallet())
+          }
+        }
+      } catch {
+        /* a dropped request: try again on the next tick */
+      }
+    }, POLL_MS)
+    return () => clearInterval(timer)
+  }, [payment, simulated])
+
+  const submit = async (event) => {
+    event.preventDefault()
+    const value = Number(amount)
+    if (!Number.isInteger(value) || value <= 0) { setError('Enter a whole number of shillings.'); return }
+    if (value < Number(wallet.min_deposit)) { setError(`The smallest deposit is ${formatKES(wallet.min_deposit)}.`); return }
+    if (value > Number(wallet.max_deposit)) { setError(`The largest deposit is ${formatKES(wallet.max_deposit)}.`); return }
+    setBusy(true)
+    setError('')
+    try {
+      setPayment(await deposit(value, phone))
+    } catch (err) {
+      setError(parseApiError(err).formError || 'The deposit could not be started.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const simulate = async (approve) => {
+    setBusy(true)
+    try {
+      const result = await simulatePayment(payment.id, approve)
+      setPayment(result.payment)
+      if (approve) {
+        toast.success(`${formatKES(result.payment.amount)} added to your wallet.`)
+        setAmount('')
+        onDone(result.wallet)
+      }
+    } catch (err) {
+      setError(parseApiError(err).formError)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (payment?.status === 'pending') {
+    return (
+      <div role="status" aria-live="polite">
+        <p className="fw-semibold mb-1"><i className="bi bi-phone-vibrate me-1" aria-hidden="true" />Check your phone</p>
+        {simulated ? (
+          <>
+            <p className="small mb-2">Test mode: approve or cancel the deposit of <strong>{formatKES(payment.amount)}</strong>.</p>
+            <div className="sd-wcard__row">
+              <button type="button" className="btn sd-wcard__go" onClick={() => simulate(true)} disabled={busy}>Enter PIN and pay</button>
+              <button type="button" className="btn sd-wcard__ghost" onClick={() => simulate(false)} disabled={busy}>Cancel the prompt</button>
+            </div>
+          </>
+        ) : (
+          <p className="small mb-0">Enter your M-Pesa PIN on {payment.phone} to add <strong>{formatKES(payment.amount)}</strong>.</p>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <form onSubmit={submit} noValidate>
+      {error && <p className="sd-wcard__error" role="alert">{error}</p>}
+      {payment && payment.status !== 'success' && (
+        <p className="sd-wcard__error" role="alert">
+          {payment.status === 'cancelled' ? 'The deposit was cancelled.' : 'The deposit did not go through.'} You can try again.
+        </p>
+      )}
+      <label htmlFor="deposit-amount" className="form-label small fw-semibold mb-1">Deposit from M-Pesa</label>
+      <div className="sd-wcard__row mb-2">
+        <input id="deposit-amount" className="form-control" inputMode="numeric" type="number"
+          min={wallet.min_deposit} max={wallet.max_deposit} step="1" value={amount} autoFocus
+          onChange={(e) => setAmount(e.target.value)} placeholder="Amount in KES" />
+      </div>
+      <div className="sd-wcard__row">
+        <input id="deposit-phone" className="form-control" inputMode="tel" autoComplete="tel" value={phone}
+          aria-label="M-Pesa phone number" onChange={(e) => setPhone(e.target.value)} placeholder="0712 345 678" />
+        <button type="submit" className="btn sd-wcard__go" disabled={busy}>
+          {busy ? 'Sending…' : <>Deposit <i className="bi bi-arrow-right" aria-hidden="true" /></>}
+        </button>
+      </div>
+      <p className="sd-wcard__note">You&apos;ll get an M-Pesa prompt on this phone.</p>
+    </form>
+  )
+}
+
+/** The bank-card style hero: available balance, then Deposit and Withdraw. */
+function WalletCard({ wallet, user, onChanged, initialAction }) {
+  const [action, setAction] = useState(initialAction)
+  const phone = user?.phone_number?.startsWith('+254')
+    ? `0${user.phone_number.slice(4, 7)} ••• ${user.phone_number.slice(-3)}`
+    : user?.phone_number || 'No phone number'
+  const choose = (next) => setAction((current) => (current === next ? null : next))
 
   return (
     <section className="sd-wcard" aria-labelledby="wcard-title">
@@ -146,26 +300,24 @@ function WalletCard({ wallet, user, onWithdrawn }) {
         <span><i className="bi bi-phone" aria-hidden="true" /> {phone}</span>
       </div>
 
-      <div className="sd-wcard__withdraw">
-        {wallet.withdraw_blocked_reason ? (
-          <p className="mb-0 small">{wallet.withdraw_blocked_reason}</p>
-        ) : (
-          <form onSubmit={submit} noValidate>
-            {error && <p className="sd-wcard__error" role="alert">{error}</p>}
-            <label htmlFor="withdraw-amount" className="form-label small fw-semibold mb-1">Withdraw to M-Pesa</label>
-            <div className="sd-wcard__row">
-              <input id="withdraw-amount" className="form-control" inputMode="numeric" type="number"
-                min={wallet.min_withdrawal} max={available} step="1" value={amount}
-                onChange={(e) => setAmount(e.target.value)} placeholder="Amount in KES" />
-              <button type="button" className="btn sd-wcard__ghost" onClick={() => setAmount(String(available))}>All</button>
-              <button type="submit" className="btn sd-wcard__go" disabled={busy}>
-                {busy ? 'Sending…' : <>Withdraw <i className="bi bi-arrow-right" aria-hidden="true" /></>}
-              </button>
-            </div>
-            <p className="sd-wcard__note">To your own M-Pesa number.</p>
-          </form>
-        )}
+      <div className="sd-wcard__actions">
+        <button type="button" className={`btn sd-wcard__action ${action === 'deposit' ? 'is-active' : ''}`}
+          aria-expanded={action === 'deposit'} onClick={() => choose('deposit')}>
+          <i className="bi bi-plus-circle" aria-hidden="true" /> Deposit
+        </button>
+        <button type="button" className={`btn sd-wcard__action ${action === 'withdraw' ? 'is-active' : ''}`}
+          aria-expanded={action === 'withdraw'} onClick={() => choose('withdraw')}>
+          <i className="bi bi-arrow-up-circle" aria-hidden="true" /> Withdraw
+        </button>
       </div>
+
+      {action && (
+        <div className="sd-wcard__withdraw">
+          {action === 'deposit'
+            ? <DepositForm wallet={wallet} user={user} onDone={onChanged} />
+            : <WithdrawForm wallet={wallet} onDone={onChanged} />}
+        </div>
+      )}
     </section>
   )
 }
@@ -224,6 +376,7 @@ function Bucket({ bucket, value }) {
 const TOTALS = [
   { key: 'released_to_me', label: 'Released to you', icon: 'cash-coin', tone: 'orange' },
   { key: 'refunds_received', label: 'Refunds received', icon: 'arrow-return-left', tone: 'sage' },
+  { key: 'deposited', label: 'Deposited from M-Pesa', icon: 'plus-circle', tone: 'plum' },
   { key: 'fees_paid', label: 'Transaction fees paid', icon: 'receipt', tone: 'cocoa' },
   { key: 'withdrawn', label: 'Withdrawn to M-Pesa', icon: 'phone', tone: 'gold' },
 ]
@@ -269,7 +422,9 @@ export default function WalletPage() {
   }, [])
   useEffect(load, [load])
 
-  const afterWithdraw = (updated) => {
+  const [params] = useSearchParams()
+  const initialAction = ['deposit', 'withdraw'].includes(params.get('action')) ? params.get('action') : null
+  const afterChange = (updated) => {
     setWallet(updated)
     history.reload()
   }
@@ -289,7 +444,7 @@ export default function WalletPage() {
       {wallet && (
         <>
           <div className="row g-3 mb-3">
-            <div className="col-xl-5"><WalletCard wallet={wallet} user={user} onWithdrawn={afterWithdraw} /></div>
+            <div className="col-xl-5"><WalletCard wallet={wallet} user={user} onChanged={afterChange} initialAction={initialAction} /></div>
             <div className="col-xl-7"><MoneyMap wallet={wallet} /></div>
           </div>
 
@@ -326,7 +481,7 @@ export default function WalletPage() {
         )}
         {history.items?.length === 0 && (
           <EmptyState icon="wallet2" title="No money movements yet" className="sd-card">
-            Payments, protected funds, releases, refunds, fees and withdrawals will appear here.
+            Deposits, payments, releases, refunds, fees and withdrawals will appear here.
           </EmptyState>
         )}
         {history.items?.length > 0 && groupByDay(history.items).map((group) => (

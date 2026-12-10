@@ -255,3 +255,8 @@
 .sd-review__list dd { margin: 0; }
 .sd-review__actions { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: flex-end; margin-top: 1.5rem; }
 @media (max-width: 575.98px) { .sd-review__list > div { grid-template-columns: 1fr; gap: 0.15rem; } }
+
+/* Paying from the wallet, above the M-Pesa form */
+.sd-pay__wallet { margin-bottom: 0.5rem; }
+.sd-pay__or { display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0 0.75rem; font-size: 0.8rem; color: var(--sd-text-muted); }
+.sd-pay__or::before, .sd-pay__or::after { content: ""; flex: 1; border-top: 1px solid var(--sd-border, #E9DFD2); }

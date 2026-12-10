@@ -17,16 +17,19 @@ class PaymentSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(source="reference")
     status_label = serializers.CharField(source="get_status_display")
     phone = serializers.SerializerMethodField()
-    deal = serializers.CharField(source="transaction.reference")
+    deal = serializers.SerializerMethodField()
     message = serializers.CharField(source="result_desc")
 
     class Meta:
         model = Payment
-        fields = ["id", "deal", "amount", "status", "status_label", "provider", "phone", "mpesa_receipt",
+        fields = ["id", "purpose", "deal", "amount", "status", "status_label", "provider", "phone", "mpesa_receipt",
                   "message", "created_at", "completed_at"]
 
     def get_phone(self, payment):
         return masked_phone(payment.phone_number)
+
+    def get_deal(self, payment):
+        return payment.transaction.reference if payment.transaction_id else None
 
 
 class PayoutSerializer(serializers.ModelSerializer):

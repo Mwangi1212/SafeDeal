@@ -8,6 +8,7 @@ urlpatterns = [
     path("transactions/activity/", views.ActivityView.as_view(), name="deal-activity"),
     path("transactions/summary/", views.SummaryView.as_view(), name="deal-summary"),
     path("transactions/invite/<str:token>/", views.InvitationView.as_view(), name="deal-invite"),
+    path("transactions/invite/<str:token>/preview/", views.InvitationPreviewView.as_view(), name="deal-invite-preview"),
     path("transactions/invite/<str:token>/accept/", views.InvitationAcceptView.as_view(), name="deal-invite-accept"),
     path("transactions/invite/<str:token>/decline/", views.InvitationDeclineView.as_view(), name="deal-invite-decline"),
     path("transactions/<str:reference>/", views.DealDetailView.as_view(), name="deal-detail"),

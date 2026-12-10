@@ -51,6 +51,8 @@ class Journal(models.Model):
         PAYMENT_RECEIVED = "payment_received", "Payment received"
         FUNDS_PROTECTED = "funds_protected", "Funds protected on the deal"
         PAYMENT_FAILED = "payment_failed", "Payment failed"
+        DEPOSIT_RECEIVED = "deposit_received", "Deposit from M-Pesa"
+        PAID_FROM_WALLET = "paid_from_wallet", "Paid from wallet"
         LATE_PAYMENT_CREDITED = "late_payment_credited", "Late payment returned to wallet"
         RELEASE_INITIATED = "release_initiated", "Payment release initiated"
         RELEASE_CONFIRMED = "release_confirmed", "Payment release confirmed"
