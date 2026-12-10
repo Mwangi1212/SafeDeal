@@ -165,13 +165,6 @@ a.sd-card:hover, .sd-deal-row:hover { transform: translateY(-2px); box-shadow: v
 .sd-timeline li::before { box-shadow: 0 0 0 4px rgba(199, 107, 61, 0.15); }
 
 /* ---- Public site: livelier hero and closing band ------------------------------ */
-.sd-hero {
-  background:
-    radial-gradient(800px 420px at 85% 10%, rgba(217, 164, 65, 0.22), transparent 60%),
-    radial-gradient(700px 420px at 0% 100%, rgba(199, 107, 61, 0.16), transparent 60%),
-    var(--sd-ivory);
-}
-.sd-final-cta { background: var(--sd-grad-brand); }
 .sd-feature { transition: transform 0.2s ease, box-shadow 0.2s ease; }
 .sd-feature:hover { transform: translateY(-4px); box-shadow: var(--sd-shadow); }
 .sd-feature .sd-icon-tile { background: var(--sd-grad-sunset); color: var(--sd-white); box-shadow: 0 8px 18px rgba(199, 107, 61, 0.3); }
