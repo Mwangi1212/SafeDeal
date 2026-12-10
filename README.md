@@ -314,7 +314,7 @@ a deal is cancelled, declined or expires.
 
 | Step | Who | Rule |
 |------|-----|------|
-| Create | Buyer, seller or agent | Price KES 100–1,000,000 in whole shillings; dispatch time 1–14 days; the buyer always pays the fee |
+| Create | Buyer, seller or agent | Price KES 10–1,000,000 in whole shillings; dispatch time 1–14 days; the buyer always pays the fee |
 | Accept / decline | The other side (or both, for an agent's deal) | Matching account role, within 72 h; each link works once |
 | Pay | Buyer, by M-Pesa | Within 48 h of acceptance; the money is held by SafeDeal |
 | Dispatch | Seller | Within the agreed days; records courier, tracking number or handover. Missed → buyer refunded automatically |

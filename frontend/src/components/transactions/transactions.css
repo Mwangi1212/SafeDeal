@@ -31,7 +31,6 @@
 .sd-deadline.is-past i { color: var(--sd-red-strong); }
 
 /* Test-mode note */
-.sd-demo-note { display: flex; gap: 0.5rem; align-items: baseline; font-size: 0.85rem; color: var(--sd-text-muted); margin: 0.75rem 0 0; }
 
 /* Deal list */
 .sd-deal-tabs { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-bottom: 1rem; }

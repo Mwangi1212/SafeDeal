@@ -55,10 +55,6 @@ export default function AppLayout() {
             <i className="bi bi-list" aria-hidden="true" />
           </button>
 
-          <div className="sd-topbar-notice">
-            <span>Test mode: no real money moves</span>
-          </div>
-
           <UserMenu user={user} onLogout={handleLogout} />
         </header>
 

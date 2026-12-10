@@ -112,7 +112,7 @@ export function PayPanel({ deal, onUpdated }) {
           {simulated ? (
             <>
               <p className="small mb-2">
-                Test mode: approve or cancel the payment of <strong>{formatKES(payment.amount)}</strong>.
+                Approve or cancel the payment of <strong>{formatKES(payment.amount)}</strong>.
               </p>
               <div className="d-flex flex-wrap gap-2">
                 <button type="button" className="btn btn-success btn-sm" onClick={() => simulate(true)} disabled={busy}>

@@ -25,10 +25,6 @@ const FAQ = [
     q: 'When is the seller paid?',
     a: 'When you confirm the item is as agreed, or when your inspection time ends without a dispute. The money goes into the seller\'s SafeDeal wallet, and they can withdraw it to their M-Pesa number.',
   },
-  {
-    q: 'Is my money really being held right now?',
-    a: "Not yet. SafeDeal is in development and runs on M-Pesa's test system, so no real money is collected.",
-  },
 ]
 
 export default function ContactPage() {

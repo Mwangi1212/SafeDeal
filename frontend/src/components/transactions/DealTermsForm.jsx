@@ -170,9 +170,6 @@ export default function DealTermsForm({ rules, onCreate, withSeller = false, hig
           {quote
             ? <FeeBreakdown amount={values.amount} fees={quote} feePercent={rules.fee_percent} highlight={highlight} />
             : <p className="text-secondary mb-0">Enter a price to see the total.</p>}
-          {rules.payment_mode === 'simulated' && (
-            <p className="sd-demo-note">Test mode: no real money moves.</p>
-          )}
         </aside>
       </div>
     </form>

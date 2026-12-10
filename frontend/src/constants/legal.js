@@ -34,7 +34,7 @@ export const LEGAL_DOCS = {
       {
         heading: 'Creating and accepting a deal',
         body: [
-          'A buyer, a seller or an agent creates a deal with the item, description, price and how many days the seller has to dispatch (1 to 14 days). A buyer also gives the seller\'s name and email address, and SafeDeal emails the seller the invitation. The price must be between KES 100 and KES 1,000,000, in whole shillings.',
+          'A buyer, a seller or an agent creates a deal with the item, description, price and how many days the seller has to dispatch (1 to 14 days). A buyer also gives the seller\'s name and email address, and SafeDeal emails the seller the invitation. The price must be between KES 10 and KES 1,000,000, in whole shillings.',
           'The deal is shared with a private invitation link. An agent\'s deal has two links, one for the buyer and one for the seller. The other side has 72 hours to accept or decline.',
           'Once everyone has accepted, the terms are fixed. To change them, cancel the deal and create a new one.',
         ],
@@ -85,7 +85,6 @@ export const LEGAL_DOCS = {
         body: [
           'SafeDeal checks that payments and payouts follow the rules above. We do not check the quality, legality or condition of items, and we are not a party to the agreement between buyer and seller.',
           'M-Pesa payments depend on Safaricom\'s services. If M-Pesa is unavailable, payments and payouts may be delayed until it is available again.',
-          'SafeDeal is in development and currently uses M-Pesa\'s test system, so no real money is collected or paid out.',
         ],
       },
     ],

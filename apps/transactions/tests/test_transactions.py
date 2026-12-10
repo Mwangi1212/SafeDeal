@@ -117,9 +117,9 @@ class CreateTests(DealTestCase):
         self.assertIn("whole shillings", str(res.json()))
 
     def test_amount_limits(self):
-        self.assertEqual(self.create(amount="99").status_code, 400)
+        self.assertEqual(self.create(amount="9").status_code, 400)
         self.assertEqual(self.create(amount="1000001").status_code, 400)
-        self.assertEqual(self.create(amount="100").status_code, 201)
+        self.assertEqual(self.create(amount="10").status_code, 201)
 
     def test_dispatch_days_limits(self):
         self.assertEqual(self.create(dispatch_days=0).status_code, 400)

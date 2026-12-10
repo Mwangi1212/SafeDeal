@@ -21,9 +21,6 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
             ))}
           </ul>
         </div>
-        <p className="sd-auth-brand-note">
-          In development: M-Pesa test system, no real money moves.
-        </p>
       </aside>
 
       <main id="main-content" className="sd-auth-main">

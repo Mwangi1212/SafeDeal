@@ -235,7 +235,7 @@ function DepositForm({ wallet, user, onDone }) {
         <p className="fw-semibold mb-1"><i className="bi bi-phone-vibrate me-1" aria-hidden="true" />Check your phone</p>
         {simulated ? (
           <>
-            <p className="small mb-2">Test mode: approve or cancel the deposit of <strong>{formatKES(payment.amount)}</strong>.</p>
+            <p className="small mb-2">Approve or cancel the deposit of <strong>{formatKES(payment.amount)}</strong>.</p>
             <div className="sd-wcard__row">
               <button type="button" className="btn sd-wcard__go" onClick={() => simulate(true)} disabled={busy}>Enter PIN and pay</button>
               <button type="button" className="btn sd-wcard__ghost" onClick={() => simulate(false)} disabled={busy}>Cancel the prompt</button>

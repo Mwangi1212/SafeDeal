@@ -295,7 +295,6 @@ function MoneyRecords({ payment }) {
             {r.receipt && <> · {r.provider === 'wallet' ? 'Ref' : 'M-Pesa'} <span className="sd-deal-ref">{r.receipt}</span></>}
             {r.phone && <> · {r.phone}</>}
             {' · '}{formatDateTime(r.at)}
-            {r.provider === 'simulated' && <> · <em>test mode</em></>}
             {r.provider === 'wallet' && <> · to your <Link to="/wallet">SafeDeal wallet</Link></>}
           </div>
         </li>
@@ -414,9 +413,6 @@ export default function TransactionDetailPage() {
             <h2 id="money-title" className="sd-panel-title">Money</h2>
             <FeeBreakdown amount={deal.amount} fees={deal.fees} feePercent={deal.fee_percent} highlight={deal.my_side} />
             {deal.payment && <MoneyRecords payment={deal.payment} />}
-            {deal.payment?.mode === 'simulated' && (
-              <p className="sd-demo-note">Test mode: no real money moves.</p>
-            )}
           </section>
 
           {deal.seller_invitation && <InvitationPanel invitation={deal.seller_invitation} />}

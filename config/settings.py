@@ -176,7 +176,7 @@ from decimal import Decimal  # noqa: E402
 # SafeDeal's fee, always paid by the buyer on top of the price. Change it here
 # (or with the environment variable); the frontend reads it from the API.
 TRANSACTION_FEE_PERCENT = Decimal(env("TRANSACTION_FEE_PERCENT", "0.5"))
-TRANSACTION_MIN_AMOUNT = Decimal(env("TRANSACTION_MIN_AMOUNT", "100"))        # KES
+TRANSACTION_MIN_AMOUNT = Decimal(env("TRANSACTION_MIN_AMOUNT", "10"))        # KES
 TRANSACTION_MAX_AMOUNT = Decimal(env("TRANSACTION_MAX_AMOUNT", "1000000"))    # KES
 # How long an invitation (link and email) stays valid before the deal expires.
 TRANSACTION_ACCEPT_HOURS = int(env("TRANSACTION_ACCEPT_HOURS", "72"))

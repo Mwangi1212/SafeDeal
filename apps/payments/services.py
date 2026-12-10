@@ -274,10 +274,10 @@ def simulate_result(user, payment, approve):
     if payment.payer_id != user.pk:
         raise PaymentError("Only the person paying can answer this.")
     if approve:
-        return finish_payment(payment, result_code=mpesa.RESULT_SUCCESS, result_desc="Simulated payment approved.",
+        return finish_payment(payment, result_code=mpesa.RESULT_SUCCESS, result_desc="Payment approved.",
                               receipt=_simulated_receipt())
     return finish_payment(payment, result_code=mpesa.RESULT_CANCELLED_BY_USER,
-                          result_desc="Simulated payment declined.")
+                          result_desc="Payment declined.")
 
 
 @db_transaction.atomic

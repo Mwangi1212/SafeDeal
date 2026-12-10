@@ -91,7 +91,7 @@ export default function HowItWorksPage() {
           <div className="sd-callout mt-5">
             <p>
               <strong>Payments:</strong> buyers pay by M-Pesa; sellers are paid into their SafeDeal wallet and
-              withdraw to M-Pesa. SafeDeal is in test mode, so no real money moves yet.
+              withdraw to M-Pesa.
             </p>
           </div>
         </div>
