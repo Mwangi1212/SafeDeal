@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 
 import { fetchDeals, fetchSummary } from '../../api/transactions.js'
 import { fetchWallet } from '../../api/wallet.js'
+import useHiddenBalance, { HIDDEN_AMOUNT } from '../../hooks/useHiddenBalance.js'
 
 import SummaryCard from '../../components/dashboard/SummaryCard.jsx'
 import FormAlert from '../../components/forms/FormAlert.jsx'
@@ -29,6 +30,8 @@ export default function DashboardPage() {
   const [summary, setSummary] = useState(null)
   const [recent, setRecent] = useState(null)
   const [wallet, setWallet] = useState(null)
+  const [hideMoney, toggleMoney] = useHiddenBalance()
+  const money = (value) => (hideMoney ? HIDDEN_AMOUNT : formatKES(value))
 
   useEffect(() => {
     fetchSummary().then(setSummary).catch(() => setSummary(null))
@@ -92,10 +95,15 @@ export default function DashboardPage() {
         <section className="sd-card sd-panel sd-dash-wallet mb-4" aria-labelledby="dash-wallet-title">
           <h2 id="dash-wallet-title" className="sd-panel-title mb-0"><i className="bi bi-wallet2 me-2" aria-hidden="true" />Wallet</h2>
           <dl className="sd-dash-wallet__figures">
-            <div><dt>Available</dt><dd className="sd-figure">{formatKES(wallet.available)}</dd></div>
-            <div><dt>Protected funds</dt><dd className="sd-figure">{formatKES(wallet.protected)}</dd></div>
-            <div><dt>Held for you</dt><dd className="sd-figure">{formatKES(wallet.incoming_protected)}</dd></div>
+            <div><dt>Available</dt><dd className="sd-figure">{money(wallet.available)}</dd></div>
+            <div><dt>Protected funds</dt><dd className="sd-figure">{money(wallet.protected)}</dd></div>
+            <div><dt>Held for you</dt><dd className="sd-figure">{money(wallet.incoming_protected)}</dd></div>
           </dl>
+          <button type="button" className="sd-eye" onClick={toggleMoney} aria-pressed={hideMoney}
+            title={hideMoney ? 'Show balance' : 'Hide balance'}>
+            <i className={`bi bi-${hideMoney ? 'eye-slash' : 'eye'}`} aria-hidden="true" />
+            <span className="visually-hidden">{hideMoney ? 'Show balance' : 'Hide balance'}</span>
+          </button>
           <Link to="/wallet" className="btn btn-outline-primary btn-sm">Open wallet</Link>
         </section>
       )}

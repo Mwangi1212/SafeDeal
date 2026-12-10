@@ -16,7 +16,6 @@ const NAV = [
     heading: 'Transactions',
     items: [
       { to: '/transactions/new', icon: 'plus-circle', label: 'New transaction' },
-      { to: '/share', icon: 'share', label: 'Share my link' },
       { to: '/transactions', icon: 'arrow-left-right', label: 'My transactions', end: true },
       { to: '/disputes', icon: 'exclamation-octagon', label: 'Disputes' },
       { to: '/history', icon: 'clock-history', label: 'History' },
@@ -68,10 +67,17 @@ export default function Sidebar({ open, onClose, onLogout, unread = 0 }) {
           ))}
         </nav>
 
-        <button type="button" className="sd-sidebar-link sd-sidebar-logout" onClick={onLogout}>
-          <i className="bi bi-box-arrow-right" aria-hidden="true" />
-          Log out
-        </button>
+        {/* Kept at the bottom, right above Log out, so it is always easy to find. */}
+        <div className="sd-sidebar-foot">
+          <NavLink to="/share" className="sd-sidebar-link" onClick={onClose}>
+            <i className="bi bi-share" aria-hidden="true" />
+            Share my link
+          </NavLink>
+          <button type="button" className="sd-sidebar-link sd-sidebar-logout" onClick={onLogout}>
+            <i className="bi bi-box-arrow-right" aria-hidden="true" />
+            Log out
+          </button>
+        </div>
       </aside>
       {open && <div className="sd-sidebar-backdrop d-lg-none" onClick={onClose} aria-hidden="true" />}
     </>

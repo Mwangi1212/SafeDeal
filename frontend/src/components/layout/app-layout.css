@@ -77,7 +77,7 @@
   text-align: center;
 }
 .sd-sidebar-link.active .sd-sidebar-count { background: var(--sd-white); color: var(--sd-orange-strong); }
-.sd-sidebar-logout { margin-top: 1rem; border-top: 1px solid rgba(255, 255, 255, 0.08); border-radius: 0; padding-top: 1rem; }
+.sd-sidebar-foot { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 
 .sd-sidebar-backdrop { position: fixed; inset: 0; z-index: 1035; background: color-mix(in srgb, var(--sd-espresso) 50%, transparent); }
 

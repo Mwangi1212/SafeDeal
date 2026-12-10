@@ -9,6 +9,7 @@ import { LoadingRegion, SkeletonText } from '../../components/ui/Skeleton.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
 import useCountUp from '../../hooks/useCountUp.js'
+import useHiddenBalance, { HIDDEN_AMOUNT } from '../../hooks/useHiddenBalance.js'
 import usePagedList from '../../hooks/usePagedList.js'
 import usePageTitle from '../../hooks/usePageTitle.js'
 import { formatKES } from '../../utils/format.js'
@@ -71,7 +72,27 @@ function groupByDay(items) {
 }
 
 function Amount({ value }) {
-  return <>{formatKES(useCountUp(value))}</>
+  const shown = useCountUp(value)
+  const [hidden] = useHiddenBalance()
+  return <>{hidden ? HIDDEN_AMOUNT : formatKES(shown)}</>
+}
+
+/** A plain amount that respects the show/hide choice. */
+function Money({ value }) {
+  const [hidden] = useHiddenBalance()
+  return <>{hidden ? HIDDEN_AMOUNT : formatKES(value)}</>
+}
+
+/** The eye button: hide or show money amounts. */
+function EyeToggle({ className = 'sd-eye' }) {
+  const [hidden, toggle] = useHiddenBalance()
+  return (
+    <button type="button" className={className} onClick={toggle} aria-pressed={hidden}
+      title={hidden ? 'Show balance' : 'Hide balance'}>
+      <i className={`bi bi-${hidden ? 'eye-slash' : 'eye'}`} aria-hidden="true" />
+      <span className="visually-hidden">{hidden ? 'Show balance' : 'Hide balance'}</span>
+    </button>
+  )
 }
 
 /** The bank-card style hero: available balance and the withdraw form. */
@@ -113,7 +134,10 @@ function WalletCard({ wallet, user, onWithdrawn }) {
       <span className="sd-wcard__orb sd-wcard__orb--2" aria-hidden="true" />
       <div className="sd-wcard__top">
         <span className="sd-wcard__brand"><i className="bi bi-shield-check" aria-hidden="true" /> SafeDeal Wallet</span>
-        <span className="sd-wcard__chip" aria-hidden="true" />
+        <span className="d-flex align-items-center gap-2">
+          <EyeToggle />
+          <span className="sd-wcard__chip" aria-hidden="true" />
+        </span>
       </div>
       <p id="wcard-title" className="sd-wcard__label">Available balance</p>
       <p className="sd-wcard__value sd-figure"><Amount value={wallet.available} /></p>
@@ -148,20 +172,21 @@ function WalletCard({ wallet, user, onWithdrawn }) {
 
 /** One horizontal bar showing how the user's money is split between buckets. */
 function MoneyMap({ wallet }) {
+  const [hidden] = useHiddenBalance()
   const parts = BUCKETS.map((b) => ({ ...b, value: Number(wallet[b.key]) })).filter((b) => b.value > 0)
   const total = parts.reduce((sum, b) => sum + b.value, 0)
   return (
     <section className="sd-card sd-panel sd-moneymap" aria-labelledby="moneymap-title">
       <div className="d-flex justify-content-between align-items-baseline flex-wrap gap-2">
         <h2 id="moneymap-title" className="sd-panel-title mb-0">Where your money is</h2>
-        <span className="sd-moneymap__total sd-figure">{formatKES(total)} <small>in total</small></span>
+        <span className="sd-moneymap__total sd-figure"><Money value={total} /> <small>in total</small></span>
       </div>
       {total > 0 ? (
         <>
           <div className="sd-moneymap__bar" role="img"
-            aria-label={parts.map((p) => `${p.label} ${formatKES(p.value)}`).join(', ')}>
+            aria-label={parts.map((p) => `${p.label} ${hidden ? 'hidden' : formatKES(p.value)}`).join(', ')}>
             {parts.map((p) => (
-              <span key={p.key} className={`is-${p.tone}`} style={{ flexGrow: p.value }} title={`${p.label}: ${formatKES(p.value)}`} />
+              <span key={p.key} className={`is-${p.tone}`} style={{ flexGrow: p.value }} title={hidden ? p.label : `${p.label}: ${formatKES(p.value)}`} />
             ))}
           </div>
           <ul className="sd-moneymap__legend">
@@ -278,13 +303,13 @@ export default function WalletPage() {
               <span className="sd-wtotal__icon"><i className="bi bi-patch-check" aria-hidden="true" /></span>
               <p className="sd-wtotal__label">Completed transactions</p>
               <p className="sd-wtotal__value sd-figure">{wallet.completed_count}</p>
-              <p className="sd-wtotal__sub sd-figure">{formatKES(wallet.completed_value)} in value</p>
+              <p className="sd-wtotal__sub sd-figure"><Money value={wallet.completed_value} /> in value</p>
             </article>
             {TOTALS.map((t) => (
               <article key={t.key} className={`sd-wtotal is-${t.tone}`}>
                 <span className="sd-wtotal__icon"><i className={`bi bi-${t.icon}`} aria-hidden="true" /></span>
                 <p className="sd-wtotal__label">{t.label}</p>
-                <p className="sd-wtotal__value sd-figure">{formatKES(wallet[t.key])}</p>
+                <p className="sd-wtotal__value sd-figure"><Money value={wallet[t.key]} /></p>
               </article>
             ))}
           </section>

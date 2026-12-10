@@ -27,7 +27,7 @@ export const LEGAL_DOCS = {
         heading: 'Your account',
         body: [
           'You need an account with a valid email address and a phone number. You choose one role when you sign up: buyer, seller or agent. Your role can only be changed by SafeDeal staff on request.',
-          'Every sign-in needs your password and a 6-digit code sent to your email.',
+          'Every sign-in with a password needs a 6-digit code sent to your email. If you continue with Google, Google confirms who you are instead.',
           'Keep your password and email account secure. You are responsible for what is done with your account.',
         ],
       },
@@ -98,6 +98,7 @@ export const LEGAL_DOCS = {
         heading: 'What we collect',
         list: [
           'Account details: your name, email address, phone number, role and password (stored only as a secure hash, never in readable form).',
+          'If you continue with Google: your Google account\'s ID, name and verified email address. We never receive your Google password.',
           'Deals: the terms you enter, invitation responses, delivery details such as the courier and tracking number, and the timeline of everything that happened.',
           'Payments: the M-Pesa phone number used, amounts, M-Pesa receipt numbers and the result Safaricom reports.',
           'Disputes and notifications: the messages you write in a dispute and the notifications we show you.',
@@ -123,7 +124,7 @@ export const LEGAL_DOCS = {
         heading: 'Who else receives information',
         list: [
           'Safaricom, to process M-Pesa payments and payouts: the phone number and amount.',
-          'Google, whose Gmail service sends SafeDeal\'s emails (such as sign-in codes) to your email address.',
+          'Google, if you choose to continue with Google, and because its Gmail service sends SafeDeal\'s emails (such as sign-in codes).',
           'Our hosting provider, which stores SafeDeal\'s database and runs the website.',
         ],
         body: ['We do not sell your information and we do not use it for advertising.'],

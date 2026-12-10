@@ -20,7 +20,6 @@ import './share.css'
  *   Buyers and new accounts: an invite link (/join/<code>) to share SafeDeal
  *   with friends and family.
  *
- * Friends who sign up through either link are counted as "joined".
  */
 
 const COPY = {
@@ -38,23 +37,6 @@ const COPY = {
     text: 'Know someone who buys or sells online? Send them your invite link so they never have to pay a stranger and hope again.',
     message: (url) => `I use SafeDeal to buy online without the fear of being scammed: you pay by M-Pesa and the money is held until the item is delivered. Join free here: ${url}`,
   },
-}
-
-const STEPS = {
-  deal: (agent) => [
-    { icon: 'link-45deg', text: 'A buyer opens your link and signs in, or creates a free account.' },
-    { icon: 'pencil-square', text: 'They enter what they are buying, the price and the delivery details.' },
-    agent
-      ? { icon: 'people', text: 'The deal appears in your transactions with the buyer on it. Send the seller their link.' }
-      : { icon: 'bell', text: 'You get a notification. Check the terms, then accept or decline.' },
-    { icon: 'shield-lock', text: 'The buyer pays by M-Pesa. SafeDeal holds the money until delivery is confirmed.' },
-  ],
-  invite: () => [
-    { icon: 'send', text: 'Send your link on WhatsApp, Telegram, SMS or anywhere you chat.' },
-    { icon: 'person-plus', text: 'Your friend sees your invitation and joins SafeDeal for free.' },
-    { icon: 'graph-up-arrow', text: 'They are counted under "Friends who joined" on this page.' },
-    { icon: 'shield-check', text: 'Their next online deal is protected from start to finish.' },
-  ],
 }
 
 export default function ShareLinkPage() {
@@ -110,55 +92,19 @@ export default function ShareLinkPage() {
             </a>
           </section>
 
-          <div className="row g-3 mt-1">
-            <div className="col-lg-7 d-flex flex-column gap-3">
-              <section className="sd-card sd-panel" aria-labelledby="send-title">
-                <h2 id="send-title" className="sd-panel-title">Send it</h2>
-                <ShareButtons text={message} url={link.url} label="Share your link"
-                  title={link.kind === 'deal' ? `Deal safely with ${link.profile.name}` : `${link.profile.name} invited you to SafeDeal`} />
-                <label htmlFor="share-message" className="form-label small fw-semibold mt-3">The message that goes with it</label>
-                <textarea id="share-message" className="form-control" rows={3} value={message} readOnly />
-              </section>
+          <section className="sd-card sd-panel mt-3" aria-labelledby="send-title">
+            <h2 id="send-title" className="sd-panel-title">Send it</h2>
+            <ShareButtons text={message} url={link.url} label="Share your link"
+              title={link.kind === 'deal' ? `Deal safely with ${link.profile.name}` : `${link.profile.name} invited you to SafeDeal`} />
+          </section>
 
-              {!user?.role && (
-                <p className="sd-share-tip">
-                  <i className="bi bi-lightbulb" aria-hidden="true" /> Selling, or arranging deals for others? Choose{' '}
-                  <strong>Seller</strong> or <strong>Agent</strong> on your <Link to="/profile">profile</Link> and this
-                  becomes a deal link that buyers can start protected deals from.
-                </p>
-              )}
-            </div>
-
-            <div className="col-lg-5 d-flex flex-column gap-3">
-              <div className="sd-share-stats">
-                <article className="sd-share-stat is-orange">
-                  <span className="sd-share-stat__icon"><i className="bi bi-people-fill" aria-hidden="true" /></span>
-                  <p className="sd-share-stat__value sd-figure">{link.friends_joined}</p>
-                  <p className="sd-share-stat__label">{link.friends_joined === 1 ? 'Friend joined' : 'Friends who joined'}</p>
-                </article>
-                <article className="sd-share-stat is-sage">
-                  <span className="sd-share-stat__icon"><i className="bi bi-patch-check-fill" aria-hidden="true" /></span>
-                  <p className="sd-share-stat__value sd-figure">{link.profile.completed_deals}</p>
-                  <p className="sd-share-stat__label">Completed deals</p>
-                </article>
-              </div>
-
-              <section className="sd-card sd-panel" aria-labelledby="how-link-title">
-                <h2 id="how-link-title" className="sd-panel-title">
-                  {link.kind === 'deal' ? 'What happens when a buyer opens it' : 'How inviting works'}
-                </h2>
-                <ol className="sd-share-steps">
-                  {STEPS[link.kind](isAgent).map((step, i) => (
-                    <li key={step.text}>
-                      <span className="sd-share-steps__num" aria-hidden="true">{i + 1}</span>
-                      <i className={`bi bi-${step.icon}`} aria-hidden="true" />
-                      <span>{step.text}</span>
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            </div>
-          </div>
+          {!user?.role && (
+            <p className="sd-share-tip mt-3">
+              <i className="bi bi-lightbulb" aria-hidden="true" /> Selling, or arranging deals for others? Choose{' '}
+              <strong>Seller</strong> or <strong>Agent</strong> on your <Link to="/profile">profile</Link> and this
+              becomes a deal link that buyers can start protected deals from.
+            </p>
+          )}
         </>
       )}
     </>

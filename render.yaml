@@ -52,6 +52,9 @@ services:
         sync: false
       - key: DEFAULT_FROM_EMAIL
         sync: false
+      # "Continue with Google": the whole Web client ID (starts with numbers and a dash).
+      - key: GOOGLE_CLIENT_ID
+        sync: false
       # M-Pesa (README "M-Pesa payments"). Leave blank for test mode.
       - key: MPESA_CONSUMER_KEY
         sync: false

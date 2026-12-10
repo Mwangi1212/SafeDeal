@@ -4,9 +4,15 @@
 
 SafeDeal is a web-based escrow and transaction-tracking platform that protects
 buyers and sellers in online deals. Buyers pay with M-Pesa (Safaricom's
-Daraja API); the money is held until the buyer confirms delivery, then paid
-out to the seller by M-Pesa. Until real M-Pesa credentials are set, the app
-runs in **test mode** and no real money moves (see "M-Pesa payments").
+Daraja API); the money is held until the buyer confirms delivery, then
+released to the seller's SafeDeal wallet, from which they withdraw to their
+M-Pesa number. Until real M-Pesa credentials are set, the app runs in
+**test mode** and no real money moves (see "M-Pesa payments").
+
+What's in it: email + code sign-in and "Continue with Google"; buyer, seller
+and agent accounts; deals with invitation links; M-Pesa payments; delivery
+tracking; disputes; a wallet with a permanent ledger; personal share and
+invite links; notifications and history.
 
 ## Architecture: a monolith
 
@@ -225,12 +231,13 @@ The provider's dashboard shows when each record is verified.
 - Email addresses are personal data: the provider processes them on
   SafeDeal's behalf, so check its data-processing terms.
 
-## Sign in with Google (optional, currently off)
+## Sign in with Google
 
-SafeDeal is not using "Continue with Google" at the moment: with no
-`GOOGLE_CLIENT_ID` set, the button is hidden and everyone signs in with
-email, password and emailed code. The code is kept so it can be switched on
-later by following these steps.
+"Continue with Google" is **on**: it appears on the login and sign-up pages
+whenever `GOOGLE_CLIENT_ID` is set (locally in `.env`, and on Render in the
+service's Environment). People can still sign up and log in with email,
+password and emailed code; Google is an extra option. To set it up on a new
+machine or a new deployment:
 
 1. In Google Cloud (the same project as the Gmail API is fine) open
    **APIs & Services → OAuth consent screen** and fill it in, then
@@ -241,7 +248,12 @@ later by following these steps.
    needed: the button uses a pop-up. Changes can take a few minutes to apply.
 3. Put the **whole** client ID in `.env` (and in Render's environment):
    `GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com`. It is public,
-   not a secret. Restart Django.
+   not a secret. Restart Django (on Render, saving the variable redeploys).
+
+To switch Google sign-in off, remove `GOOGLE_CLIENT_ID`: the button
+disappears and nothing else changes. Note that accounts created with Google
+have no password (and "Forgot your password?" skips them), so those people
+can only sign in while the button is on.
 
 If the button doesn't work, open the browser console (F12) on the login page:
 

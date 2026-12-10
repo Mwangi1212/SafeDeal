@@ -152,3 +152,17 @@ a.sd-card:hover, .sd-deal-row:hover { transform: translateY(-2px); box-shadow: v
 
 /* Small all-caps labels that happen to be headings keep the plain font. */
 .sd-footer-heading, .sd-history__day, .sd-wledger__day, .sd-sidebar-heading { font-family: var(--sd-font); }
+
+/* Eye button that hides or shows money amounts (wallet card, dashboard strip). */
+.sd-eye {
+  display: inline-grid; place-items: center;
+  width: 36px; height: 36px; border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--sd-white);
+  font-size: 1.05rem;
+  position: relative;
+  transition: background-color 0.15s ease;
+}
+.sd-eye:hover { background: rgba(255, 255, 255, 0.22); }
+.sd-eye[aria-pressed="true"] { background: var(--sd-white); color: var(--sd-espresso); }
