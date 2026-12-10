@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import { fetchDeals, fetchSummary } from '../../api/transactions.js'
+import { fetchWallet } from '../../api/wallet.js'
 
 import SummaryCard from '../../components/dashboard/SummaryCard.jsx'
 import FormAlert from '../../components/forms/FormAlert.jsx'
@@ -27,10 +28,12 @@ export default function DashboardPage() {
   const location = useLocation()
   const [summary, setSummary] = useState(null)
   const [recent, setRecent] = useState(null)
+  const [wallet, setWallet] = useState(null)
 
   useEffect(() => {
     fetchSummary().then(setSummary).catch(() => setSummary(null))
     fetchDeals('open').then((d) => setRecent(d.results.slice(0, 5))).catch(() => setRecent([]))
+    fetchWallet().then(setWallet).catch(() => setWallet(null))
   }, [])
 
   const canCreate = Boolean(user?.role)
@@ -84,6 +87,18 @@ export default function DashboardPage() {
         <div className="col-sm-6 col-xl-3"><SummaryCard icon="check-circle" tone="green" label="Completed" value={count('completed')} /></div>
         <div className="col-sm-6 col-xl-3"><SummaryCard icon="exclamation-octagon" tone="red" label="Open disputes" value={count('disputed')} /></div>
       </div>
+
+      {wallet && (
+        <section className="sd-card sd-panel sd-dash-wallet mb-4" aria-labelledby="dash-wallet-title">
+          <h2 id="dash-wallet-title" className="sd-panel-title mb-0"><i className="bi bi-wallet2 me-2" aria-hidden="true" />Wallet</h2>
+          <dl className="sd-dash-wallet__figures">
+            <div><dt>Available</dt><dd className="sd-figure">{formatKES(wallet.available)}</dd></div>
+            <div><dt>Protected funds</dt><dd className="sd-figure">{formatKES(wallet.protected)}</dd></div>
+            <div><dt>Held for you</dt><dd className="sd-figure">{formatKES(wallet.incoming_protected)}</dd></div>
+          </dl>
+          <Link to="/wallet" className="btn btn-outline-primary btn-sm">Open wallet</Link>
+        </section>
+      )}
 
       <div className="row g-3">
         <div className="col-lg-8">

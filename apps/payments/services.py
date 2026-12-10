@@ -1,5 +1,6 @@
-"""Business rules for money: the buyer paying into escrow, and SafeDeal
-paying out of it. The only code that changes a Payment or a Payout.
+"""M-Pesa operations: the buyer paying into escrow, and withdrawals from a
+wallet to the user's own M-Pesa number. The amounts are booked in the
+wallet ledger (apps/wallet/services.py), which is where balances come from.
 
 Paying in (buyer -> SafeDeal):
   1. start_payment() sends an STK Push: the buyer's phone shows an M-Pesa
@@ -8,19 +9,19 @@ Paying in (buyer -> SafeDeal):
      - Safaricom calls our callback URL (views.StkCallbackView), or
      - the deal page keeps asking (refresh_payment), and after a few
        seconds we ask Safaricom ourselves (STK Push Query).
-  3. finish_payment() records the result. On success the deal moves to
-     "payment secured" and the seller's dispatch clock starts.
+  3. finish_payment() records the result in the ledger. On success the
+     money is protected on the deal, the deal moves to "payment secured"
+     and the seller's dispatch clock starts. A failure is recorded too.
 
-Paying out (SafeDeal -> seller or buyer):
-  create_payout() is called when a deal completes (release to the seller)
-  or is refunded (back to the buyer). The B2C request is sent only after
-  the database change is saved (on_commit), so a rolled-back decision can
-  never send money. Safaricom reports the result to views.B2cResultView.
+Withdrawals (wallet -> user's M-Pesa), started by wallet.withdraw():
+  send_payout() makes the B2C request only after the database change is
+  saved (on_commit), so a rolled-back withdrawal can never send money.
+  Safaricom reports the result to views.B2cResultView -> finish_payout().
 
 Modes, chosen from settings (see payment_mode / payout_mode):
   mpesa      Daraja credentials are set: real API calls (sandbox or live).
   simulated  no credentials: test mode, nothing reaches Safaricom.
-  manual     (payouts only) STK Push is set up but B2C is not: payouts wait
+  manual     (withdrawals only) STK Push is set up but B2C is not: they wait
              for staff to send them and record the M-Pesa receipt in admin.
 """
 import logging
@@ -33,10 +34,10 @@ from django.db import transaction as db_transaction
 from django.utils import timezone
 
 from apps.accounts.phone import normalize_phone
-from apps.notifications.services import Kind as NotifyKind
-from apps.notifications.services import notify
 from apps.transactions import services as deals
 from apps.transactions.models import Side, TransactionStatus
+
+from apps.wallet import services as wallet
 
 from . import mpesa
 from .models import Payment, Payout, Provider
@@ -70,10 +71,6 @@ def callback_url(path):
 
 def _simulated_receipt():
     return "SIM" + secrets.token_hex(4).upper()
-
-
-def _link(deal):
-    return f"/transactions/{deal.reference}"
 
 
 # --- Paying in ------------------------------------------------------------------
@@ -205,50 +202,31 @@ def finish_payment(payment, *, result_code, result_desc="", receipt="", amount=N
         payment.status = (Payment.Status.CANCELLED if result_code == mpesa.RESULT_CANCELLED_BY_USER
                           else Payment.Status.FAILED)
         payment.save()
+        wallet.record_payment_failed(payment, payment.transaction)
         return payment
 
     payment.status = Payment.Status.SUCCESS
     payment.save()
     deal = deals.lock_deal(payment.transaction)
     if deal.status == TransactionStatus.AWAITING_PAYMENT:
+        wallet.record_payment(payment, deal)
         deals.payment_secured(deal, payment)
     else:
         # The money arrived after the deal was closed (or a second payment
-        # went through). It isn't SafeDeal's to keep: send it back.
-        logger.warning("Payment %s arrived for deal %s in status %s; returning it.",
+        # went through). It isn't SafeDeal's to keep: it goes to the buyer's
+        # available balance, from where they can withdraw it.
+        logger.warning("Payment %s arrived for deal %s in status %s; crediting the buyer's wallet.",
                        payment.reference, deal.reference, deal.status)
-        create_payout(deal, kind=Payout.Kind.RETURN, amount=payment.amount, recipient=payment.payer,
-                      phone=payment.phone_number)
+        wallet.record_late_payment(payment, deal)
     return payment
 
 
-# --- Paying out -----------------------------------------------------------------
-
-def create_payout(deal, *, kind, amount=None, recipient=None, phone=None):
-    """Queue money out of escrow. Called inside the database transaction
-    that closes (or refunds) the deal."""
-    fees = deal.fees()
-    if kind == Payout.Kind.RELEASE:
-        recipient, amount = deal.seller, fees["seller_receives"]
-    elif kind == Payout.Kind.REFUND:
-        # The buyer gets back everything they paid, fee included.
-        recipient, amount = deal.buyer, fees["buyer_pays"]
-    payout = Payout.objects.create(
-        transaction=deal, kind=kind, recipient=recipient, amount=amount,
-        phone_number=phone or recipient.phone_number or "", provider=payout_mode(),
-    )
-    if payout.provider == Provider.SIMULATED:
-        finish_payout(payout, success=True, receipt=_simulated_receipt(), result_desc="Simulated payout.")
-    elif payout.provider == Provider.MPESA:
-        db_transaction.on_commit(lambda: send_payout(payout.pk))
-    else:
-        logger.warning("Payout %s (KES %s) is waiting for staff to send it.", payout.reference, payout.amount)
-    return payout
-
+# --- Withdrawals ----------------------------------------------------------------
 
 def send_payout(payout_id):
-    """Send a queued payout through M-Pesa B2C. Runs after the deal's change
-    is saved. On failure the payout is marked failed for staff to retry."""
+    """Send a queued withdrawal through M-Pesa B2C. Runs after the database
+    change is saved. If M-Pesa refuses, the withdrawal fails and the money
+    goes back to the user's available balance."""
     with db_transaction.atomic():
         payout = Payout.objects.select_for_update().get(pk=payout_id)
         if payout.status != Payout.Status.PENDING or payout.conversation_id:
@@ -256,23 +234,20 @@ def send_payout(payout_id):
         try:
             payout.conversation_id = mpesa.b2c_payment(
                 originator_id=str(payout.reference), phone=payout.phone_number, amount=payout.amount,
-                remarks=f"SafeDeal {payout.get_kind_display()} {payout.transaction.reference}",
-                occasion=payout.transaction.reference,
+                remarks="SafeDeal wallet withdrawal", occasion="Withdrawal",
                 result_url=callback_url("b2c/result"), timeout_url=callback_url("b2c/timeout"),
             ) or "sent"
             payout.save(update_fields=["conversation_id"])
         except mpesa.MpesaError as error:
-            payout.status = Payout.Status.FAILED
-            payout.result_desc = str(error)[:255]
-            payout.completed_at = timezone.now()
-            payout.save()
-            logger.error("Payout %s could not be sent: %s", payout.reference, error)
+            logger.error("Withdrawal %s could not be sent: %s", payout.reference, error)
+            return finish_payout(payout, success=False, result_desc=str(error))
     return payout
 
 
 @db_transaction.atomic
 def finish_payout(payout, *, success, receipt="", result_code=None, result_desc="", staff_user=None):
-    """Record the result of a payout. Only the first result counts."""
+    """Record the result of a withdrawal (from M-Pesa, or staff for a manual
+    one). Only the first result counts."""
     payout = Payout.objects.select_for_update().get(pk=payout.pk)
     if payout.status != Payout.Status.PENDING:
         return payout
@@ -283,33 +258,8 @@ def finish_payout(payout, *, success, receipt="", result_code=None, result_desc=
     payout.handled_by = staff_user
     payout.completed_at = timezone.now()
     payout.save()
-
-    deal = deals.lock_deal(payout.transaction)
-    if not success:
-        logger.error("Payout %s failed: %s", payout.reference, result_desc)
-        notify(payout.recipient, NotifyKind.DEAL, f"Your payout is delayed: {deal.title}",
-               "M-Pesa could not complete the transfer. SafeDeal staff have been alerted and will retry.",
-               _link(deal))
-        return payout
-
-    via = f" M-Pesa receipt {payout.mpesa_receipt}." if payout.mpesa_receipt else ""
-    note = f"KES {payout.amount:,.0f} sent to the {'seller' if payout.kind == Payout.Kind.RELEASE else 'buyer'}.{via}"
-    if payout.kind == Payout.Kind.REFUND and deal.status == TransactionStatus.REFUND_PENDING:
-        deals.mark_refunded(deal, note)
+    if payout.kind == Payout.Kind.WITHDRAWAL:
+        wallet.finish_withdrawal(payout, success)
     else:
-        deals.record_payout(deal, note)
-        notify(payout.recipient, NotifyKind.DEAL, f"Money sent: {deal.title}", note, _link(deal))
+        logger.warning("Payout %s (%s) finished outside the wallet flow.", payout.reference, payout.kind)
     return payout
-
-
-def retry_payout(payout, staff_user):
-    """Staff: send a failed payout again, as a new payout."""
-    if payout.status != Payout.Status.FAILED:
-        raise PaymentError("Only a failed payout can be sent again.")
-    with db_transaction.atomic():
-        deal = deals.lock_deal(payout.transaction)
-        new = create_payout(deal, kind=payout.kind, amount=payout.amount, recipient=payout.recipient,
-                            phone=payout.recipient.phone_number or payout.phone_number)
-        new.handled_by = staff_user
-        new.save(update_fields=["handled_by"])
-    return new

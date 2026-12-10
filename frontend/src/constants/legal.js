@@ -46,7 +46,15 @@ export const LEGAL_DOCS = {
           'The money is held by SafeDeal. The seller can see that it is secured but cannot receive it yet.',
           'The seller must dispatch within the agreed number of days and record how it was sent. If they do not, the buyer is refunded in full automatically. The seller may also choose to refund the buyer before dispatching.',
           'After delivery, the buyer has 48 hours to inspect the item and either confirm or open a dispute. If they do neither, the payment is released to the seller.',
-          'When the buyer confirms, or the inspection time ends, SafeDeal sends the seller the price minus any part of the fee the seller agreed to pay, by M-Pesa to the phone number on their account.',
+          'When the buyer confirms, or the inspection time ends, the payment is released: the seller\'s SafeDeal wallet is credited with the price minus any part of the fee the seller agreed to pay. The deal is completed once the release is confirmed.',
+        ],
+      },
+      {
+        heading: 'Your wallet',
+        list: [
+          'Your wallet shows your available balance, protected funds, pending releases and refunds, fees and the full history of your money on SafeDeal. Every figure is calculated from SafeDeal\'s ledger of money movements.',
+          'Protected funds (a buyer\'s payment held on a deal) and pending releases or refunds are not available money: they can\'t be withdrawn, transferred or spent.',
+          'You can withdraw your available balance to the M-Pesa number on your own account only. A withdrawal that M-Pesa can\'t complete is returned to your available balance.',
         ],
       },
       {
@@ -176,7 +184,7 @@ export const LEGAL_DOCS = {
       {
         heading: 'The decision',
         body: [
-          'SafeDeal decides either to refund the buyer in full, or to release the payment to the seller. The decision and the reason are shown to both sides in the dispute thread, and the money is then sent by M-Pesa.',
+          'SafeDeal decides either to refund the buyer in full, or to release the payment to the seller. The decision and the reason are shown to both sides in the dispute thread, and the money is then added to the buyer\'s or the seller\'s SafeDeal wallet.',
           'Decisions are based on what was agreed and recorded on SafeDeal. Agreements made outside SafeDeal that are not in the deal\'s description cannot be checked.',
         ],
       },

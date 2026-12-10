@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.transactions",
     "apps.payments",
+    "apps.wallet",
     "apps.shipments",
     "apps.disputes",
     "apps.notifications",

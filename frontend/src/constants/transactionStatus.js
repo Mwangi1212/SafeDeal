@@ -14,6 +14,7 @@ export const TRANSACTION_STATUS = {
   shipped: { label: 'Shipped', tone: 'cocoa', icon: 'truck' },
   delivered: { label: 'Delivered', tone: 'cocoa', icon: 'house-check' },
   awaiting_confirmation: { label: 'Awaiting confirmation', tone: 'amber', icon: 'clipboard-check' },
+  release_pending: { label: 'Release pending', tone: 'amber', icon: 'hourglass-split' },
   completed: { label: 'Completed', tone: 'green', icon: 'check-circle' },
   disputed: { label: 'Disputed', tone: 'red', icon: 'exclamation-octagon' },
   cancelled: { label: 'Cancelled', tone: 'neutral', icon: 'x-circle' },

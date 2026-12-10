@@ -92,7 +92,7 @@ export default function HowItWorksPage() {
             <i className="bi bi-info-circle" aria-hidden="true" />
             <p>
               <strong>About payments:</strong> buyers pay with M-Pesa through Safaricom&apos;s Daraja API, and
-              sellers are paid by M-Pesa when a deal completes. While SafeDeal runs on Safaricom&apos;s test
+              sellers are paid into their SafeDeal wallet when a deal completes, then withdraw to M-Pesa. While SafeDeal runs on Safaricom&apos;s test
               system, no real money moves.
             </p>
           </div>

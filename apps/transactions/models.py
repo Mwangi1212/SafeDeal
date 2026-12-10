@@ -14,11 +14,13 @@ The life of a deal:
   awaiting_dispatch  -> shipped              seller recorded the dispatch
   shipped            -> delivered            seller or buyer recorded delivery
   delivered          -> awaiting_confirmation  (immediately; inspection clock starts)
-  awaiting_confirmation -> completed         buyer confirmed, or inspection time ran out;
-                                             the money is paid out to the seller
+  awaiting_confirmation -> release_pending   buyer confirmed, or inspection time ran out
+  release_pending    -> completed            the release to the seller's wallet is confirmed
   any paid stage     -> disputed             buyer or seller opened a dispute
   awaiting_dispatch  -> refund_pending       seller missed the dispatch deadline or
-                                             chose to refund; -> refunded once paid back
+                                             chose to refund; -> refunded once confirmed
+
+Money itself is recorded in the wallet ledger (apps/wallet).
 
 Only services.py changes a deal's status, and every change writes a
 TransactionEvent (who, when, from -> to, why). The frontend only displays.
@@ -53,6 +55,7 @@ class TransactionStatus(models.TextChoices):
     SHIPPED = "shipped", "Shipped"
     DELIVERED = "delivered", "Delivered"
     AWAITING_CONFIRMATION = "awaiting_confirmation", "Awaiting confirmation"
+    RELEASE_PENDING = "release_pending", "Release pending"
     COMPLETED = "completed", "Completed"
     DISPUTED = "disputed", "Disputed"
     CANCELLED = "cancelled", "Cancelled"
@@ -69,8 +72,9 @@ ALLOWED_TRANSITIONS = {
     S.AWAITING_DISPATCH: {S.SHIPPED, S.DISPUTED, S.REFUND_PENDING},
     S.SHIPPED: {S.DELIVERED, S.DISPUTED},
     S.DELIVERED: {S.AWAITING_CONFIRMATION, S.DISPUTED},
-    S.AWAITING_CONFIRMATION: {S.COMPLETED, S.DISPUTED},
-    S.DISPUTED: {S.COMPLETED, S.REFUND_PENDING},
+    S.AWAITING_CONFIRMATION: {S.RELEASE_PENDING, S.DISPUTED},
+    S.DISPUTED: {S.RELEASE_PENDING, S.REFUND_PENDING},
+    S.RELEASE_PENDING: {S.COMPLETED},
     S.REFUND_PENDING: {S.REFUNDED},
     S.COMPLETED: set(),
     S.CANCELLED: set(),
@@ -267,9 +271,9 @@ class TransactionEvent(models.Model):
         PAYMENT_SECURED = "payment_secured", "Payment secured in escrow"
         DISPATCHED = "dispatched", "Item dispatched"
         DELIVERED = "delivered", "Item delivered"
-        RELEASED = "released", "Payment released to seller"
+        RELEASED = "released", "Payment release started"
         REFUND_STARTED = "refund_started", "Refund started"
-        PAYOUT_SENT = "payout_sent", "Money sent by M-Pesa"
+        PAYOUT_SENT = "payout_sent", "Money credited to wallet"
         DISPUTE_OPENED = "dispute_opened", "Dispute opened"
         DISPUTE_RESOLVED = "dispute_resolved", "Dispute resolved"
 

@@ -12,6 +12,7 @@ class Notification(models.Model):
     class Kind(models.TextChoices):
         DEAL = "deal", "Transaction"
         DISPUTE = "dispute", "Dispute"
+        WALLET = "wallet", "Wallet"
         ACCOUNT = "account", "Account"
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications")

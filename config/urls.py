@@ -16,6 +16,7 @@ api_patterns = [
     path("", include("apps.accounts.urls")),
     path("", include("apps.transactions.urls")),
     path("", include("apps.payments.urls")),
+    path("", include("apps.wallet.urls")),
     path("", include("apps.disputes.urls")),
     path("", include("apps.notifications.urls")),
 ]

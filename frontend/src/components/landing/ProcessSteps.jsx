@@ -38,7 +38,7 @@ export const PROCESS_STEPS = [
   {
     icon: 'cash-coin',
     title: 'Release payment',
-    text: 'Once the buyer confirms receipt, or the inspection window closes without a dispute, the seller is paid by M-Pesa.',
+    text: 'Once the buyer confirms receipt, or the inspection window closes without a dispute, the money is released to the seller\'s SafeDeal wallet, ready to withdraw to M-Pesa.',
     details: [
       'No indefinite delays from either side',
       'Disputed deals are paused until reviewed',

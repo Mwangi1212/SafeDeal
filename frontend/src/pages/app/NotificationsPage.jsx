@@ -22,6 +22,7 @@ import './activity.css'
 const KIND_ICON = {
   deal: 'arrow-left-right',
   dispute: 'exclamation-octagon',
+  wallet: 'wallet2',
   account: 'person-circle',
 }
 

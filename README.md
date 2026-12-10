@@ -315,6 +315,34 @@ and that starts a protected deal:
 Buyers don't need a link: they can sign up and create deals themselves.
 Code: `apps/transactions/sharing.py`.
 
+## Wallet and ledger
+
+Every user has a **Wallet** (sidebar). It shows the available balance,
+protected funds, money held for them on deals they're selling, pending
+releases and refunds, withdrawals in progress, totals (completed deals,
+releases, refunds, fees paid, withdrawn) and the full history.
+
+Code: `apps/wallet/`. There is **no balance field**: balances are added up
+from a double-entry ledger (`Journal` + `LedgerEntry`), where each journal's
+lines sum to zero and rows can never be edited or deleted. Staff can read
+it in the admin under *Wallet and ledger*.
+
+| Event | Ledger movement |
+|-------|-----------------|
+| Buyer's payment succeeds | *payment received* (M-Pesa → incoming), then *funds protected* (incoming → buyer's protected funds on the deal) |
+| Payment fails or is cancelled | *payment failed* (recorded, no money moves) |
+| Buyer confirms / inspection ends / dispute released | deal becomes **release pending**; *release initiated* (protected → seller's pending release + fee pending); *release confirmed* (→ seller's available) and *transaction fee*; only then is the deal **completed** |
+| Refund (seller refunds, missed dispatch, dispute refund) | *refund initiated* (protected → buyer's pending refund); *refund confirmed* (→ buyer's available); deal **refunded** |
+| Withdrawal | *withdrawal requested* (available → withdrawing); *withdrawal sent* (→ M-Pesa) or *withdrawal failed* (money back to available) |
+
+Rules: a buyer's payment never becomes the seller's available balance until
+the deal is settled; only available money can be withdrawn, and only to the
+user's own registered M-Pesa number; the wallet API accepts no balances from
+the browser, and withdrawals are checked against the ledger under a database
+lock. Releases and refunds are confirmed by a simulated settlement step
+(`wallet.services.settle_payout`); withdrawals go through M-Pesa B2C, or test
+mode, or staff (manual mode).
+
 ## M-Pesa payments
 
 Code: `apps/payments/` (`mpesa.py` talks to Safaricom, `services.py` holds
@@ -328,19 +356,18 @@ the admin.
    The page also checks every few seconds, and after 10 seconds the server
    asks Safaricom directly (STK Push Query), so payments still complete on
    a laptop that Safaricom can't call back.
-2. **Paying out (B2C).** When a deal completes, the seller is sent the price
-   minus their share of the fee; on a refund the buyer gets back everything
-   they paid. The request goes to Safaricom only after the database change
-   is saved. Failed payouts can be sent again from the admin (*Payouts →
-   action "Send the selected failed payouts again"*).
+2. **Withdrawals (B2C).** Released and refunded money goes into the user's
+   SafeDeal wallet (see "Wallet and ledger"). A withdrawal sends it to their
+   own M-Pesa number. The request goes to Safaricom only after the database
+   change is saved; if it fails, the money returns to their available balance.
 
 **Three modes**, chosen automatically from the settings:
 
 | Mode | When | What happens |
 |------|------|--------------|
-| Test mode (simulated) | No `MPESA_CONSUMER_KEY` | Nothing is sent to Safaricom. The deal page shows *Enter PIN and pay* / *Cancel the prompt* buttons in place of the phone prompt; payouts complete at once with `SIM…` receipts |
-| M-Pesa, manual payouts | STK keys set, no B2C keys | Real STK Push; payouts wait in the admin for staff to send by hand and enter the M-Pesa receipt |
-| M-Pesa, full | STK and B2C keys set | Real STK Push and B2C payouts |
+| Test mode (simulated) | No `MPESA_CONSUMER_KEY` | Nothing is sent to Safaricom. The deal page shows *Enter PIN and pay* / *Cancel the prompt* buttons in place of the phone prompt; withdrawals complete at once with `SIM…` receipts |
+| M-Pesa, manual withdrawals | STK keys set, no B2C keys | Real STK Push; withdrawals wait in the admin (*Payouts*) for staff to send by hand and enter the M-Pesa receipt |
+| M-Pesa, full | STK and B2C keys set | Real STK Push and B2C withdrawals |
 
 **Setting up the Daraja sandbox (free):**
 

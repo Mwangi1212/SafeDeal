@@ -13,6 +13,7 @@ import NotificationsPage from './pages/app/NotificationsPage.jsx'
 import OpenDisputePage from './pages/app/OpenDisputePage.jsx'
 import ProfilePage from './pages/app/ProfilePage.jsx'
 import ShareLinkPage from './pages/app/ShareLinkPage.jsx'
+import WalletPage from './pages/app/WalletPage.jsx'
 import TransactionDetailPage from './pages/app/TransactionDetailPage.jsx'
 import TransactionsListPage from './pages/app/TransactionsListPage.jsx'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage.jsx'
@@ -81,6 +82,7 @@ export default function App() {
           <Route path="history" element={<HistoryPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="share" element={<ShareLinkPage />} />
+          <Route path="wallet" element={<WalletPage />} />
         </Route>
       </Route>
     </Routes>

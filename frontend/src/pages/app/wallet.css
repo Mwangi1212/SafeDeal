@@ -1,0 +1,24 @@
+/* ---- Wallet page (WalletPage.jsx) ----------------------------------------- */
+.sd-wallet-main { border-left: 4px solid var(--sd-green); }
+.sd-wallet-main__value { font-size: 2.4rem; font-weight: 800; color: var(--sd-espresso); margin: 0 0 0.25rem; letter-spacing: -0.02em; }
+
+.sd-balance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.75rem; height: 100%; }
+.sd-balance { padding: 1rem 1.1rem; border-top: 3px solid var(--sd-border-strong); }
+.sd-balance.is-green { border-top-color: var(--sd-green); }
+.sd-balance.is-amber { border-top-color: var(--sd-amber); }
+.sd-balance__label { margin: 0; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--sd-text-muted); }
+.sd-balance__value { margin: 0.25rem 0; font-size: 1.35rem; font-weight: 700; color: var(--sd-espresso); }
+.sd-balance__hint { margin: 0; font-size: 0.8rem; color: var(--sd-text-muted); }
+
+.sd-withdraw { margin-top: 0.5rem; }
+
+.sd-wallet-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.75rem 1.5rem; margin: 0; }
+.sd-wallet-totals dt { font-weight: 400; font-size: 0.85rem; color: var(--sd-text-muted); }
+.sd-wallet-totals dd { margin: 0.15rem 0 0; font-weight: 600; color: var(--sd-espresso); }
+
+/* How one ledger journal changed the user's buckets */
+.sd-ledger-changes { list-style: none; padding: 0; margin: 0.4rem 0 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.sd-ledger-changes li { font-size: 0.78rem; font-weight: 600; padding: 0.1rem 0.55rem; border-radius: 999px; }
+.sd-ledger-changes .is-in { background: var(--sd-green-soft); color: var(--sd-green-strong); }
+.sd-ledger-changes .is-out { background: var(--sd-neutral-soft); color: var(--sd-neutral-strong); }
+.sd-history__icon--amber { background: var(--sd-amber-soft, #FBF0DC); color: var(--sd-amber-strong); }

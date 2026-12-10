@@ -7,7 +7,10 @@ import Logo from '../brand/Logo.jsx'
 const NAV = [
   {
     heading: 'Overview',
-    items: [{ to: '/dashboard', icon: 'grid-1x2', label: 'Dashboard' }],
+    items: [
+      { to: '/dashboard', icon: 'grid-1x2', label: 'Dashboard' },
+      { to: '/wallet', icon: 'wallet2', label: 'Wallet' },
+    ],
   },
   {
     heading: 'Transactions',

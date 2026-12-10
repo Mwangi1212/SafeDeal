@@ -258,13 +258,14 @@ class MpesaModeTests(DealTestCase):
         self.assertEqual(res.status_code, 400)
         self.assertEqual(Payment.objects.get().status, "failed")
 
-    def test_late_payment_on_closed_deal_is_returned(self):
+    def test_late_payment_on_closed_deal_goes_to_the_wallet(self):
+        from apps.wallet.services import summary
+
         self.start()
         Transaction.objects.filter(reference=self.ref).update(status="cancelled")
         self.callback(stk_body("ws_CO_1"))
-        payout = Payout.objects.get()
-        self.assertEqual((payout.kind, payout.recipient, payout.amount), ("return", self.buyer, Decimal("46125")))
-        self.assertEqual(payout.status, "pending")  # no B2C keys: staff send it by hand
+        self.assertFalse(Payout.objects.exists())  # nothing sent anywhere
+        self.assertEqual(summary(self.buyer)["available"], Decimal("46125"))
 
     def complete_deal(self):
         self.start()
@@ -273,22 +274,37 @@ class MpesaModeTests(DealTestCase):
         client.post(f"/api/transactions/{self.ref}/dispatch/", {"method": "in_person"}, format="json")
         self.client_for(self.buyer).post(f"/api/transactions/{self.ref}/confirm/")
 
-    def test_without_b2c_payout_waits_for_staff(self):
+    def withdraw(self, amount="45000"):
+        return self.client_for(self.seller).post("/api/wallet/withdraw/", {"amount": amount}, format="json")
+
+    def test_release_goes_to_the_sellers_wallet_not_mpesa(self):
         self.complete_deal()
-        payout = Payout.objects.get()
+        release = Payout.objects.get()
+        self.assertEqual((release.kind, release.provider, release.status), ("release", "wallet", "success"))
+        self.assertEqual(Transaction.objects.get(reference=self.ref).status, "completed")
+
+    def test_without_b2c_withdrawals_wait_for_staff(self):
+        self.complete_deal()
+        res = self.withdraw()
+        self.assertEqual(res.status_code, 201, res.content)
+        payout = Payout.objects.get(kind="withdrawal")
         self.assertEqual((payout.provider, payout.status), ("manual", "pending"))
+        self.assertEqual(res.json()["wallet"]["withdrawing"], "45000.00")
         services.finish_payout(payout, success=True, receipt="TLM999", staff_user=self.buyer)
-        self.assertEqual(Payout.objects.get().status, "success")
+        wallet = self.client_for(self.seller).get("/api/wallet/").json()
+        self.assertEqual((wallet["available"], wallet["withdrawing"], wallet["withdrawn"]), ("0.00", "0.00", "45000.00"))
 
     @override_settings(MPESA_B2C_SHORTCODE="600000", MPESA_B2C_INITIATOR="testapi",
                        MPESA_B2C_SECURITY_CREDENTIAL="cred")
-    def test_b2c_payout_and_result_callback(self):
+    def test_b2c_withdrawal_and_result_callback(self):
+        self.complete_deal()
         with mock.patch.object(mpesa, "b2c_payment", return_value="AG_1") as b2c, \
                 self.captureOnCommitCallbacks(execute=True):
-            self.complete_deal()
-        payout = Payout.objects.get()
+            self.withdraw("20000")
+        payout = Payout.objects.get(kind="withdrawal")
         b2c.assert_called_once()
         self.assertEqual(b2c.call_args.kwargs["originator_id"], str(payout.reference))
+        self.assertEqual(b2c.call_args.kwargs["phone"], self.seller.phone_number)  # own number only
         self.assertEqual((payout.provider, payout.status, payout.conversation_id), ("mpesa", "pending", "AG_1"))
 
         body = {"Result": {"ResultType": 0, "ResultCode": 0, "ResultDesc": "ok",
@@ -297,19 +313,19 @@ class MpesaModeTests(DealTestCase):
         self.client.post("/api/payments/mpesa/callback-secret/b2c/result/", body, content_type="application/json")
         payout.refresh_from_db()
         self.assertEqual((payout.status, payout.mpesa_receipt), ("success", "TLP777"))
-        self.assertEqual(Transaction.objects.get(reference=self.ref).events.last().action, "payout_sent")
+        wallet = self.client_for(self.seller).get("/api/wallet/").json()
+        self.assertEqual((wallet["available"], wallet["withdrawn"]), ("25000.00", "20000.00"))
 
     @override_settings(MPESA_B2C_SHORTCODE="600000", MPESA_B2C_INITIATOR="testapi",
                        MPESA_B2C_SECURITY_CREDENTIAL="cred")
-    def test_failed_payout_can_be_sent_again(self):
+    def test_failed_withdrawal_returns_the_money(self):
+        self.complete_deal()
         with mock.patch.object(mpesa, "b2c_payment", side_effect=mpesa.MpesaError("down")), \
                 self.captureOnCommitCallbacks(execute=True):
-            self.complete_deal()
-        failed = Payout.objects.get()
-        self.assertEqual(failed.status, "failed")
-        with mock.patch.object(mpesa, "b2c_payment", return_value="AG_2"), self.captureOnCommitCallbacks(execute=True):
-            services.retry_payout(failed, self.seller)
-        self.assertEqual(Payout.objects.filter(status="pending").count(), 1)
+            self.withdraw()
+        self.assertEqual(Payout.objects.get(kind="withdrawal").status, "failed")
+        wallet = self.client_for(self.seller).get("/api/wallet/").json()
+        self.assertEqual((wallet["available"], wallet["withdrawing"]), ("45000.00", "0.00"))
 
 
 @override_settings(MPESA_CONSUMER_KEY="", MPESA_B2C_SHORTCODE="")

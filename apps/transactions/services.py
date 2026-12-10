@@ -370,15 +370,19 @@ def payment_secured(deal, payment):
                 exclude=deal.seller)
 
 
-def record_payout(deal, note):
-    """A payout out of escrow reached its recipient (timeline only)."""
-    _event(deal, Action.PAYOUT_SENT, None, note=note)
+# --- Settlement (called by apps.wallet once the release or refund is confirmed) ---
+
+def mark_completed(deal, note):
+    """The release reached the seller's wallet: the deal is done. The caller
+    holds the row lock."""
+    _transition(deal, Status.COMPLETED, None, Action.PAYOUT_SENT, note)
+    notify_many(_everyone(deal), NotifyKind.DEAL, f"Deal completed: {deal.title}", note, _link(deal))
 
 
 def mark_refunded(deal, note):
-    """The refund payout reached the buyer. The caller holds the row lock."""
+    """The refund reached the buyer's wallet. The caller holds the row lock."""
     _transition(deal, Status.REFUNDED, None, Action.PAYOUT_SENT, note)
-    notify_many(_everyone(deal), NotifyKind.DEAL, f"Refund sent: {deal.title}", note, _link(deal))
+    notify_many(_everyone(deal), NotifyKind.DEAL, f"Refund completed: {deal.title}", note, _link(deal))
 
 
 # --- Delivery -----------------------------------------------------------------
@@ -457,14 +461,14 @@ def confirm_receipt(user, deal):
     return deal
 
 
-def _complete(deal, actor, note):
-    """Close the deal and pay the seller out of escrow (row locked)."""
-    from apps.payments import services as payments
+def _complete(deal, actor, note, action=Action.RELEASED):
+    """Start releasing the protected money to the seller (row locked). The
+    deal is "release pending" until the release is confirmed; then the
+    wallet marks it completed (mark_completed)."""
+    from apps.wallet import services as wallet
 
-    _transition(deal, Status.COMPLETED, actor, Action.RELEASED, note)
-    payments.create_payout(deal, kind="release")
-    notify_many(_everyone(deal), NotifyKind.DEAL, f"Deal completed: {deal.title}",
-                f"{note} SafeDeal is sending the seller's money by M-Pesa.", _link(deal), exclude=actor)
+    _transition(deal, Status.RELEASE_PENDING, actor, action, note)
+    wallet.initiate_release(deal)
 
 
 @db_transaction.atomic
@@ -481,12 +485,14 @@ def refund_by_seller(user, deal, reason=""):
     return deal
 
 
-def _start_refund(deal, actor, note):
-    from apps.payments import services as payments
+def _start_refund(deal, actor, note, action=Action.REFUND_STARTED):
+    """Start returning the protected money to the buyer (row locked). The
+    deal is "refund pending" until the refund is confirmed (mark_refunded)."""
+    from apps.wallet import services as wallet
 
-    _transition(deal, Status.REFUND_PENDING, actor, Action.REFUND_STARTED, note)
-    payments.create_payout(deal, kind="refund")
+    _transition(deal, Status.REFUND_PENDING, actor, action, note)
     notify_many(_everyone(deal), NotifyKind.DEAL, f"Refund started: {deal.title}", note, _link(deal), exclude=actor)
+    wallet.initiate_refund(deal)
 
 
 # --- Used by apps.disputes ------------------------------------------------------
@@ -503,8 +509,7 @@ def mark_disputed(deal, user, note):
 
 def settle_dispute(deal, staff_user, *, refund, note):
     """Staff decision: refund the buyer, or release the payment to the seller."""
-    from apps.payments import services as payments
-
-    _transition(deal, Status.REFUND_PENDING if refund else Status.COMPLETED, staff_user,
-                Action.DISPUTE_RESOLVED, note)
-    payments.create_payout(deal, kind="refund" if refund else "release")
+    if refund:
+        _start_refund(deal, staff_user, note, action=Action.DISPUTE_RESOLVED)
+    else:
+        _complete(deal, staff_user, note, action=Action.DISPUTE_RESOLVED)

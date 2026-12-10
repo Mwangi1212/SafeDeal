@@ -61,12 +61,26 @@ function nextStep(deal) {
       return buyer
         ? { title: 'Check the item, then confirm', text: 'If it is as agreed, confirm to pay the seller. If not, open a dispute before the time runs out: after that the seller is paid automatically.', deadline: ['Confirm or dispute by', deal.confirm_by] }
         : { title: 'Waiting for the buyer to confirm', text: 'The buyer is inspecting the item. If they do nothing, the payment is released when the time runs out.', deadline: ['Payment released by', deal.confirm_by] }
+    case 'release_pending':
+      return { title: 'Payment release in progress', text: "The protected money is on its way to the seller's SafeDeal wallet. The deal completes when the release is confirmed." }
     case 'completed':
-      return { title: 'Deal completed', text: deal.close_reason || 'The payment was released to the seller.', done: true }
+      return {
+        title: 'Deal completed',
+        text: seller
+          ? <>The payment was added to your <Link to="/wallet">SafeDeal wallet</Link>. You can withdraw it to M-Pesa.</>
+          : "The payment was released to the seller's SafeDeal wallet.",
+        done: true,
+      }
     case 'refund_pending':
-      return { title: 'Refund in progress', text: deal.close_reason || 'SafeDeal is sending the buyer\'s money back by M-Pesa.' }
+      return { title: 'Refund in progress', text: "The protected money is on its way back to the buyer's SafeDeal wallet." }
     case 'refunded':
-      return { title: 'Buyer refunded', text: deal.close_reason || 'The buyer\'s money was returned.', done: true }
+      return {
+        title: 'Buyer refunded',
+        text: buyer
+          ? <>Everything you paid was returned to your <Link to="/wallet">SafeDeal wallet</Link>. You can withdraw it to M-Pesa.</>
+          : "The buyer's money was returned to their SafeDeal wallet.",
+        done: true,
+      }
     case 'cancelled':
       return { title: 'This deal is closed', text: deal.close_reason || 'It was cancelled.' }
     case 'disputed':
@@ -107,7 +121,7 @@ function StepActions({ deal, onUpdated, reload }) {
             <p className="small text-secondary mb-2">Can&apos;t deliver after all?</p>
             <ConfirmAction label="Cancel and refund the buyer" icon="arrow-counterclockwise" variant="outline-danger"
               confirmTitle="Refund the buyer?" confirmLabel="Yes, refund the buyer" withReason
-              confirmText={`The buyer gets back ${formatKES(deal.fees.buyer_pays)} by M-Pesa and the deal closes. This can't be undone.`}
+              confirmText={`The buyer gets back ${formatKES(deal.fees.buyer_pays)} in their SafeDeal wallet and the deal closes. This can't be undone.`}
               run={actions.refund(deal)} onDone={onUpdated} success="Refund started." />
           </div>
         )}
@@ -119,7 +133,7 @@ function StepActions({ deal, onUpdated, reload }) {
     buttons.push(
       <ConfirmAction key="confirm" label="Confirm and release payment" icon="check2-circle" variant="success"
         confirmTitle="Release the payment to the seller?" confirmLabel="Yes, the item is as agreed"
-        confirmText={`The seller receives ${formatKES(deal.fees.seller_receives)} by M-Pesa and the deal is completed. You can't open a dispute afterwards.`}
+        confirmText={`The seller receives ${formatKES(deal.fees.seller_receives)} in their SafeDeal wallet and the deal is completed. You can't open a dispute afterwards.`}
         run={actions.confirm(deal)} onDone={onUpdated} success="Payment released. Thank you for using SafeDeal." />,
     )
   }
@@ -194,11 +208,11 @@ function MoneyRecords({ payment }) {
           <div className="sd-money-list__meta">
             <span className={`sd-dot is-${MONEY_TONE[r.status] ?? 'neutral'}`} aria-hidden="true" />
             {r.statusLabel}
-            {r.receipt && <> · M-Pesa <span className="sd-deal-ref">{r.receipt}</span></>}
+            {r.receipt && <> · {r.provider === 'wallet' ? 'Ref' : 'M-Pesa'} <span className="sd-deal-ref">{r.receipt}</span></>}
             {r.phone && <> · {r.phone}</>}
             {' · '}{formatDateTime(r.at)}
             {r.provider === 'simulated' && <> · <em>test mode</em></>}
-            {r.provider === 'manual' && r.status === 'pending' && <> · sent by SafeDeal staff</>}
+            {r.provider === 'wallet' && <> · to your <Link to="/wallet">SafeDeal wallet</Link></>}
           </div>
         </li>
       ))}
