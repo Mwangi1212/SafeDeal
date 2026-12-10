@@ -21,7 +21,6 @@ const COLUMNS = [
   },
   {
     title: 'Legal',
-    // Placeholder routes until the legal documents are written.
     links: [
       { to: '/terms', label: 'Terms of Service' },
       { to: '/privacy', label: 'Privacy Policy' },
@@ -41,8 +40,7 @@ export default function Footer() {
             <Logo variant="light" />
             <p className="sd-footer-tagline">Your Money Is Safe Until Your Deal Is Done.</p>
             <ul className="sd-footer-contact list-unstyled">
-              <li><i className="bi bi-envelope" aria-hidden="true" /> support@safedeal.example</li>
-              <li><i className="bi bi-telephone" aria-hidden="true" /> +254 700 000 000</li>
+              <li><i className="bi bi-telephone" aria-hidden="true" /> <a href="tel:+254724868520">0724 868 520</a></li>
               <li><i className="bi bi-geo-alt" aria-hidden="true" /> Nairobi, Kenya</li>
             </ul>
           </div>
@@ -62,8 +60,8 @@ export default function Footer() {
         <div className="sd-footer-bottom">
           <span>© {year} SafeDeal. All rights reserved.</span>
           <span className="sd-footer-notice">
-            <i className="bi bi-info-circle" aria-hidden="true" /> SafeDeal is in development.
-            Payments are simulated and no real funds are held.
+            <i className="bi bi-info-circle" aria-hidden="true" /> SafeDeal is in development and uses
+            M-Pesa&apos;s test system: no real funds are held.
           </span>
         </div>
       </div>

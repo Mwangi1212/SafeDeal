@@ -19,6 +19,9 @@ import '../components/transactions/transactions.css'
  * person back here afterwards. Signed in: show the terms and, when the server
  * says they may, Accept / Decline. Every rule (role, expiry, one use) is
  * decided by the server; this page only explains its answer.
+ *
+ * An agent's deal has two links, one for the buyer and one for the seller;
+ * the server tells this page which side the opened link is for.
  */
 export default function InvitePage() {
   usePageTitle('Deal invitation')
@@ -123,7 +126,8 @@ export default function InvitePage() {
   }
 
   const me = invite.invited_side
-  const creatorRole = invite.creator_side === 'seller' ? 'seller' : 'buyer'
+  const other = me === 'buyer' ? 'seller' : 'buyer'
+  const byAgent = invite.creator_side === 'agent'
   const open = invite.status === 'pending_acceptance'
 
   return shell(
@@ -131,8 +135,20 @@ export default function InvitePage() {
       <p className="sd-eyebrow mb-1">Deal invitation · <span className="sd-deal-ref">{invite.reference}</span></p>
       <h1 className="h2">{invite.title}</h1>
       <p className="text-secondary">
-        {invite.created_by.name}
-        {' '}wants to {creatorRole === 'seller' ? 'sell to' : 'buy from'} you for <strong>{formatKES(invite.amount)}</strong>.
+        {byAgent ? (
+          <>
+            {invite.created_by.name}, an agent, has arranged a deal with you as the <strong>{me}</strong> for{' '}
+            <strong>{formatKES(invite.amount)}</strong>.
+            {invite.other_party
+              ? <> The {other}, {invite.other_party.name}, has already accepted.</>
+              : <> The {other} gets their own link.</>}
+          </>
+        ) : (
+          <>
+            {invite.created_by.name} wants to {invite.creator_side === 'seller' ? 'sell to' : 'buy from'} you
+            for <strong>{formatKES(invite.amount)}</strong>.
+          </>
+        )}
       </p>
 
       <FormAlert>{error}</FormAlert>
@@ -159,8 +175,8 @@ export default function InvitePage() {
             <h2 id="inv-price" className="sd-panel-title">Price</h2>
             <FeeBreakdown amount={invite.amount} fees={invite.fees} feePercent={invite.fee_percent}
               feePayerLabel={invite.fee_payer_label} highlight={me} />
-            <p className="sd-demo-note"><i className="bi bi-info-circle" aria-hidden="true" />
-              Development mode: no real money moves.</p>
+            <p className="sd-demo-note"><i className="bi bi-shield-lock" aria-hidden="true" />
+              The buyer pays SafeDeal by M-Pesa. The seller is paid only after the buyer confirms delivery.</p>
           </section>
         </div>
       </div>
@@ -180,14 +196,14 @@ export default function InvitePage() {
       {open && invite.can_respond && (
         <p className="small text-secondary mt-2 mb-0">
           By accepting you agree to these terms. They can&apos;t be changed afterwards.
-          {me === 'buyer' && ' You will then have time to pay into SafeDeal.'}
+          {me === 'buyer' && ' You will then have time to pay into SafeDeal by M-Pesa.'}
         </p>
       )}
 
       {declining && (
         <div className="sd-card p-3 mt-3" role="group" aria-labelledby="decline-title">
           <h2 id="decline-title" className="h6">Decline this deal?</h2>
-          <label htmlFor="decline-reason" className="form-label small">Reason <span className="sd-field-optional">(optional, shown to the {creatorRole})</span></label>
+          <label htmlFor="decline-reason" className="form-label small">Reason <span className="sd-field-optional">(optional, shown to the {byAgent ? 'agent' : other})</span></label>
           <input id="decline-reason" className="form-control mb-2" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
           <div className="d-flex gap-2">
             <button type="button" className="btn btn-danger" onClick={decline} disabled={!!busy}>

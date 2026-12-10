@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { parseApiError } from '../../api/errors.js'
@@ -6,6 +6,7 @@ import { createDeal, fetchRules } from '../../api/transactions.js'
 import FormAlert from '../../components/forms/FormAlert.jsx'
 import FormField from '../../components/forms/FormField.jsx'
 import SubmitButton from '../../components/forms/SubmitButton.jsx'
+import TextAreaField from '../../components/forms/TextAreaField.jsx'
 import { FeeBreakdown } from '../../components/transactions/DealParts.jsx'
 import EmptyState from '../../components/ui/EmptyState.jsx'
 import { LoadingRegion, SkeletonText } from '../../components/ui/Skeleton.jsx'
@@ -14,23 +15,6 @@ import useForm from '../../hooks/useForm.js'
 import usePageTitle from '../../hooks/usePageTitle.js'
 import { feeQuote, formatKES } from '../../utils/format.js'
 import '../../components/transactions/transactions.css'
-
-/** A labelled <textarea> with the same look and accessibility as FormField. */
-function TextAreaField({ label, name, error, help, optional, ...props }) {
-  const id = useId()
-  const describedBy = [error && `${id}-error`, help && `${id}-help`].filter(Boolean).join(' ') || undefined
-  return (
-    <div className="sd-field">
-      <label htmlFor={id} className="form-label">
-        {label}{optional && <span className="sd-field-optional"> (optional)</span>}
-      </label>
-      <textarea id={id} name={name} className={`form-control ${error ? 'is-invalid' : ''}`}
-        aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...props} />
-      {error && <div id={`${id}-error`} className="sd-field-error"><i className="bi bi-exclamation-circle" aria-hidden="true" /> {error}</div>}
-      {help && <div id={`${id}-help`} className="sd-field-help">{help}</div>}
-    </div>
-  )
-}
 
 /** Who pays the fee: three radio buttons shown as a segmented choice. */
 function FeePayerChoice({ options, value, onChange, error }) {
@@ -53,20 +37,11 @@ function FeePayerChoice({ options, value, onChange, error }) {
 
 /** Why this user can't create a deal yet (as a message block), or null. */
 function gateFor(user) {
-  if (user?.role === 'agent') {
-    return (
-      <EmptyState icon="people" title="Agent deals are coming soon" className="sd-card"
-        action={<Link to="/dashboard" className="btn btn-outline-primary">Back to dashboard</Link>}>
-        Agents will be able to arrange deals between a buyer and a seller in a later update. For now,
-        deals are created by the buyer or the seller.
-      </EmptyState>
-    )
-  }
   if (!user?.role) {
     return (
       <EmptyState icon="person-gear" title="Choose your role first" className="sd-card"
         action={<Link to="/profile" className="btn btn-primary">Go to your profile</Link>}>
-        Tell us whether you buy or sell on SafeDeal before creating a deal.
+        Tell us whether you buy, sell or arrange deals as an agent before creating a deal.
       </EmptyState>
     )
   }
@@ -80,7 +55,9 @@ export default function NewTransactionPage() {
   const [rules, setRules] = useState(null)
   const [loadError, setLoadError] = useState('')
 
-  const mySide = user?.role === 'buyer' ? 'buyer' : 'seller'
+  const isAgent = user?.role === 'agent'
+  const mySide = user?.role === 'buyer' ? 'buyer' : user?.role === 'seller' ? 'seller' : null
+  const otherSide = mySide === 'seller' ? 'buyer' : 'seller'
   const form = useForm({
     title: '', description: '', amount: '', fee_payer: 'buyer', dispatch_days: '3', delivery_notes: '',
   })
@@ -106,6 +83,7 @@ export default function NewTransactionPage() {
     if (!v.description.trim()) errors.description = 'Describe the item: condition, model, anything agreed.'
     const amount = Number(v.amount)
     if (!v.amount || !Number.isFinite(amount)) errors.amount = 'Enter the price, for example 2500.'
+    else if (!Number.isInteger(amount)) errors.amount = 'Enter the price in whole shillings: M-Pesa does not handle cents.'
     else if (rules && (amount < Number(rules.min_amount) || amount > Number(rules.max_amount))) {
       errors.amount = `The price must be between ${formatKES(rules.min_amount)} and ${formatKES(rules.max_amount)}.`
     }
@@ -127,8 +105,9 @@ export default function NewTransactionPage() {
         <div>
           <h1>New transaction</h1>
           <p>
-            Describe the deal and send the link to the {mySide === 'seller' ? 'buyer' : 'seller'}. Nothing is
-            binding until they accept.
+            {isAgent
+              ? 'Describe the deal you are arranging. You get one link for the buyer and one for the seller; nothing is binding until both accept.'
+              : `Describe the deal and send the link to the ${otherSide}. Nothing is binding until they accept.`}
           </p>
         </div>
       </div>
@@ -149,9 +128,9 @@ export default function NewTransactionPage() {
                 placeholder="Condition, model, what is included, anything you have agreed."
                 help="Both sides see this. Be specific: it is what a dispute would be judged on."
                 value={values.description} onChange={form.handleChange} error={fieldErrors.description} />
-              <FormField label="Price (KES)" name="amount" type="number" inputMode="decimal" min={rules.min_amount}
-                max={rules.max_amount} step="0.01" required
-                help={`Between ${formatKES(rules.min_amount)} and ${formatKES(rules.max_amount)}.`}
+              <FormField label="Price (KES)" name="amount" type="number" inputMode="numeric" min={rules.min_amount}
+                max={rules.max_amount} step="1" required
+                help={`Whole shillings, between ${formatKES(rules.min_amount)} and ${formatKES(rules.max_amount)}.`}
                 value={values.amount} onChange={form.handleChange} error={fieldErrors.amount} />
               <FeePayerChoice options={rules.fee_payers} value={values.fee_payer} onChange={form.handleChange}
                 error={fieldErrors.fee_payer} />
@@ -163,7 +142,7 @@ export default function NewTransactionPage() {
                   {days.map((d) => <option key={d} value={d}>{d} {d === 1 ? 'day' : 'days'}</option>)}
                 </select>
                 <div id="dispatch-help" className="sd-field-help">
-                  Counted from when the payment is secured. If the seller misses it, the buyer can cancel for a full refund.
+                  Counted from when the payment is secured. If the seller misses it, the buyer is refunded in full automatically.
                 </div>
                 {fieldErrors.dispatch_days && <div className="sd-field-error">{fieldErrors.dispatch_days}</div>}
               </div>
@@ -180,7 +159,7 @@ export default function NewTransactionPage() {
                 </p>
               )}
               <SubmitButton loading={form.submitting} loadingText="Creating…" className="w-100 mt-2">
-                Create deal and get the link
+                {isAgent ? 'Create deal and get the two links' : 'Create deal and get the link'}
               </SubmitButton>
             </section>
           </div>
@@ -195,13 +174,14 @@ export default function NewTransactionPage() {
                 <p className="text-secondary mb-0">Enter a price to see the fee and what each side pays.</p>
               )}
               <ul className="sd-field-help mt-3 mb-0 ps-3">
-                <li>The {mySide === 'seller' ? 'buyer' : 'seller'} has {rules.accept_hours} hours to accept.</li>
-                <li>After accepting, the buyer has {rules.pay_hours} hours to pay.</li>
+                <li>{isAgent ? 'The buyer and the seller have' : `The ${otherSide} has`} {rules.accept_hours} hours to accept.</li>
+                <li>After acceptance, the buyer has {rules.pay_hours} hours to pay by M-Pesa.</li>
+                <li>After delivery, the buyer has {rules.inspection_hours} hours to confirm or open a dispute; then the seller is paid.</li>
                 <li>Terms can&apos;t be changed after acceptance. To change them, cancel and create a new deal.</li>
               </ul>
-              {rules.demo_mode && (
+              {rules.payment_mode === 'simulated' && (
                 <p className="sd-demo-note"><i className="bi bi-info-circle" aria-hidden="true" />
-                  Development mode: no real money moves and no fee is charged.</p>
+                  Test mode: M-Pesa is not connected yet, so payments are simulated and no real money moves.</p>
               )}
             </aside>
           </div>

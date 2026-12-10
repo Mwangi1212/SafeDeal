@@ -21,9 +21,8 @@ export default function AboutPage() {
           <span className="sd-eyebrow">About SafeDeal</span>
           <h1>A trust layer for online buying and selling</h1>
           <p className="sd-lead">
-            Millions of deals are agreed every day in chats, comments and classified ads. Most of them
-            depend on one person paying, or shipping, first and hoping for the best. SafeDeal was built
-            to change that.
+            Many deals are agreed in chats, comments and classified ads. Most of them depend on one
+            person paying, or shipping, first and hoping for the best. SafeDeal was built to change that.
           </p>
         </div>
       </section>

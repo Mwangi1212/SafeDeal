@@ -91,9 +91,9 @@ export default function HowItWorksPage() {
           <div className="sd-callout mt-5">
             <i className="bi bi-info-circle" aria-hidden="true" />
             <p>
-              <strong>Development notice:</strong> SafeDeal is currently in development. Payments are
-              simulated for testing, and no real money is held. Live payments will run through a licensed
-              payment provider.
+              <strong>About payments:</strong> buyers pay with M-Pesa through Safaricom&apos;s Daraja API, and
+              sellers are paid by M-Pesa when a deal completes. While SafeDeal runs on Safaricom&apos;s test
+              system, no real money moves.
             </p>
           </div>
         </div>

@@ -2,6 +2,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 
 import FormAlert from '../../components/forms/FormAlert.jsx'
 import FormField, { PasswordField } from '../../components/forms/FormField.jsx'
+import GoogleSignIn from '../../components/forms/GoogleSignIn.jsx'
 import SubmitButton from '../../components/forms/SubmitButton.jsx'
 import AuthLayout from '../../components/layout/AuthLayout.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
@@ -37,6 +38,7 @@ export default function LoginPage() {
       {location.state?.passwordReset && (
         <FormAlert type="success">Your password has been reset. Log in with your new password.</FormAlert>
       )}
+      <GoogleSignIn from={from} />
       <FormAlert>{form.formError}</FormAlert>
 
       <form onSubmit={onSubmit} noValidate>

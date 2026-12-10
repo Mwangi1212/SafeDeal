@@ -26,7 +26,7 @@ export function FeeBreakdown({ amount, fees, feePercent, feePayerLabel, highligh
   )
 }
 
-/** One party of a deal: name and a verified mark, or who is still awaited. */
+/** One person on a deal: their name, or who is still awaited. */
 export function Party({ role, person, isMe }) {
   return (
     <div className="sd-party">

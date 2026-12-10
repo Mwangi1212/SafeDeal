@@ -33,7 +33,8 @@ export default function DashboardPage() {
     fetchDeals('open').then((d) => setRecent(d.results.slice(0, 5))).catch(() => setRecent([]))
   }, [])
 
-  const canCreate = user?.role && user.role !== 'agent'
+  const canCreate = Boolean(user?.role)
+  const isAgent = user?.role === 'agent'
   const count = (key) => (summary ? String(summary[key]) : '–')
 
   const steps = [
@@ -44,11 +45,18 @@ export default function DashboardPage() {
       text: user?.phone_number ? 'We can reach you about your deals.' : <>So we can reach you about deals. <Link to="/profile">Add it in your profile</Link>.</>,
     },
     {
+      done: canCreate,
+      title: 'Choose your role',
+      text: canCreate
+        ? `You use SafeDeal as ${isAgent ? 'an agent' : `a ${user.role}`}.`
+        : <>Buyer, seller or agent. <Link to="/profile">Choose it in your profile</Link>.</>,
+    },
+    {
       done: Boolean(summary && (summary.active || summary.completed)),
       title: 'Start your first protected transaction',
-      text: canCreate
-        ? <><Link to="/transactions/new">Create a deal</Link> and send the link to the other side, or open a link someone sent you.</>
-        : 'Open a deal link someone sent you. Agent deals are coming soon.',
+      text: isAgent
+        ? <><Link to="/transactions/new">Arrange a deal</Link> and send the buyer and the seller their links.</>
+        : <><Link to="/transactions/new">Create a deal</Link> and send the link to the other side, or open a link someone sent you.</>,
     },
   ]
 
@@ -91,7 +99,7 @@ export default function DashboardPage() {
                     <Link to={`/transactions/${deal.reference}`} className="d-flex justify-content-between align-items-center gap-2 text-decoration-none">
                       <span>
                         <span className="sd-party__name">{deal.title}</span>
-                        <span className="sd-deal-ref">{deal.reference} · you are the {deal.my_side}</span>
+                        <span className="sd-deal-ref">{deal.reference} · you are the {deal.my_role}</span>
                       </span>
                       <span className="text-end">
                         <span className="d-block sd-figure text-body">{formatKES(deal.amount)}</span>

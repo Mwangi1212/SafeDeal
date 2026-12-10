@@ -52,6 +52,13 @@ services:
         sync: false
       - key: DEFAULT_FROM_EMAIL
         sync: false
+      # M-Pesa (README "M-Pesa payments"). Leave blank for test mode.
+      - key: MPESA_CONSUMER_KEY
+        sync: false
+      - key: MPESA_CONSUMER_SECRET
+        sync: false
+      - key: MPESA_PASSKEY
+        sync: false
 
 databases:
   - name: safedeal-db

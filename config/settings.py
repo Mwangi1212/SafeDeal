@@ -161,9 +161,8 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 # ---------------------------------------------------------------------------
-# Transactions (apps/transactions). Demo mode: fees are shown, never charged.
-# Changing these affects new deals only; each deal stores the values it was
-# created with.
+# Transactions (apps/transactions). Changing these affects new deals only;
+# each deal stores the values it was created with.
 # ---------------------------------------------------------------------------
 from decimal import Decimal  # noqa: E402
 
@@ -174,6 +173,37 @@ TRANSACTION_ACCEPT_HOURS = int(env("TRANSACTION_ACCEPT_HOURS", "72"))   # invite
 TRANSACTION_PAY_HOURS = int(env("TRANSACTION_PAY_HOURS", "48"))         # after acceptance
 TRANSACTION_DISPATCH_DAYS_MIN = 1
 TRANSACTION_DISPATCH_DAYS_MAX = 14
+# After delivery, the buyer has this long to inspect the item and either
+# confirm or open a dispute. If they do neither, the seller is paid.
+TRANSACTION_INSPECTION_HOURS = int(env("TRANSACTION_INSPECTION_HOURS", "48"))
+
+# ---------------------------------------------------------------------------
+# Payments: M-Pesa Daraja API (apps/payments). See README "M-Pesa payments".
+# With no consumer key set, payments run in simulated test mode: nothing is
+# sent to Safaricom and the deal page offers "approve / decline" buttons in
+# place of the PIN prompt.
+# ---------------------------------------------------------------------------
+MPESA_ENV = env("MPESA_ENV", "sandbox")
+if MPESA_ENV not in {"sandbox", "production"}:
+    raise ImproperlyConfigured('MPESA_ENV must be "sandbox" or "production".')
+MPESA_CONSUMER_KEY = env("MPESA_CONSUMER_KEY", "")
+MPESA_CONSUMER_SECRET = env("MPESA_CONSUMER_SECRET", "")
+# The paybill or till number that receives buyers' payments, and its
+# Lipa na M-Pesa Online passkey. Sandbox values are on the Daraja portal.
+MPESA_SHORTCODE = env("MPESA_SHORTCODE", "174379")
+MPESA_PASSKEY = env("MPESA_PASSKEY", "")
+# "CustomerPayBillOnline" for a paybill, "CustomerBuyGoodsOnline" for a till.
+MPESA_TRANSACTION_TYPE = env("MPESA_TRANSACTION_TYPE", "CustomerPayBillOnline")
+# Payouts (B2C). Without these, payouts are queued for staff to send by hand
+# and record in the admin.
+MPESA_B2C_SHORTCODE = env("MPESA_B2C_SHORTCODE", "")
+MPESA_B2C_INITIATOR = env("MPESA_B2C_INITIATOR", "")
+MPESA_B2C_SECURITY_CREDENTIAL = env("MPESA_B2C_SECURITY_CREDENTIAL", "")
+# Safaricom calls these URLs with results, so they must be public HTTPS
+# addresses. Defaults to SITE_URL (set below). The secret is part of the
+# path, so only Safaricom (who we give the URL to) can reach the endpoint.
+MPESA_CALLBACK_BASE_URL = env("MPESA_CALLBACK_BASE_URL", "")
+MPESA_CALLBACK_SECRET = env("MPESA_CALLBACK_SECRET", "")
 
 # ---------------------------------------------------------------------------
 # Django REST Framework
@@ -208,6 +238,12 @@ REST_FRAMEWORK = {
 # instead of trusting the request's Host header, which an attacker can forge.
 # On Render, RENDER_EXTERNAL_URL (https://<service>.onrender.com) is the fallback.
 SITE_URL = env("SITE_URL", env("RENDER_EXTERNAL_URL", "http://localhost:5173")).rstrip("/")
+MPESA_CALLBACK_BASE_URL = (MPESA_CALLBACK_BASE_URL or SITE_URL).rstrip("/")
+# Derived from SECRET_KEY when not set, so it is stable but never guessable.
+if not MPESA_CALLBACK_SECRET:
+    import hashlib  # noqa: E402
+
+    MPESA_CALLBACK_SECRET = hashlib.sha256(f"mpesa-callback:{SECRET_KEY}".encode()).hexdigest()[:32]
 
 # Django's CSRF check compares the browser's Origin header with the host.
 # In development the page is served by Vite (localhost:5173) and proxied to
@@ -252,6 +288,13 @@ EMAIL_TIMEOUT = int(env("EMAIL_TIMEOUT", "10"))
 
 # Gmail API (OAuth client of type "Desktop app"; refresh token from
 # `python manage.py gmail_authorize`).
+# "Continue with Google": the OAuth *Web application* client ID from Google
+# Cloud (APIs & Services -> Credentials). Public, not a secret. Leave empty
+# to hide the Google button. It always looks like
+# "123456789012-abc...xyz.apps.googleusercontent.com"; a value without the
+# number at the front is incomplete and Google rejects it.
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", "").strip()
+
 GMAIL_CLIENT_ID = env("GMAIL_CLIENT_ID", "")
 GMAIL_CLIENT_SECRET = env("GMAIL_CLIENT_SECRET", "")
 GMAIL_REFRESH_TOKEN = env("GMAIL_REFRESH_TOKEN", "")
@@ -281,6 +324,14 @@ CSRF_COOKIE_SAMESITE = "Lax"
 # The SPA reads the CSRF cookie and sends it in the X-CSRFToken header.
 CSRF_COOKIE_HTTPONLY = False
 X_FRAME_OPTIONS = "DENY"
+# Google's sign-in button checks which site it is on from the Referer
+# header. Django's default ("same-origin") sends no Referer to Google, so the
+# button fails. This policy sends only the site's address (never the page
+# path) to other sites.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+# "Continue with Google" opens a Google pop-up that must be able to report
+# back to this page; plain "same-origin" (Django's default) would block it.
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 
 if not DEBUG:

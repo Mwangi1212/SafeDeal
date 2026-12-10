@@ -25,8 +25,10 @@ const EMPTY_TEXT = {
 }
 
 function DealRow({ deal }) {
-  const other = deal.my_side === 'buyer' ? deal.seller : deal.buyer
-  const otherRole = deal.my_side === 'buyer' ? 'Seller' : 'Buyer'
+  // The agent sees both people; a buyer or seller sees the other side.
+  const others = deal.my_role === 'agent'
+    ? [['Buyer', deal.buyer], ['Seller', deal.seller]]
+    : [deal.my_role === 'buyer' ? ['Seller', deal.seller] : ['Buyer', deal.buyer]]
   const left = deal.deadline ? timeLeft(deal.deadline) : ''
   return (
     <li>
@@ -35,8 +37,8 @@ function DealRow({ deal }) {
           <p className="sd-deal-row__title">{deal.title}</p>
           <p className="sd-deal-row__meta">
             <span className="sd-deal-ref">{deal.reference}</span>
-            <span>You are the {deal.my_side}</span>
-            <span>{otherRole}: {other ? other.name : 'not joined yet'}</span>
+            <span>You are the {deal.my_role}</span>
+            {others.map(([role, person]) => <span key={role}>{role}: {person ? person.name : 'not joined yet'}</span>)}
             <span>Created {formatDate(deal.created_at)}</span>
             {left && <span><i className="bi bi-clock me-1" aria-hidden="true" />{left} left</span>}
           </p>
@@ -89,7 +91,7 @@ export default function TransactionsListPage() {
       <div className="sd-page-header">
         <div>
           <h1>My transactions</h1>
-          <p>Every deal you are part of, as a buyer or a seller.</p>
+          <p>Every deal you are part of, as a buyer, a seller or an agent.</p>
         </div>
         {canCreate && (
           <Link to="/transactions/new" className="btn btn-primary">

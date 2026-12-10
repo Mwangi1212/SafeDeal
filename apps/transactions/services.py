@@ -1,8 +1,18 @@
 """Business rules for deals. The only code that changes a deal's status.
 
-Deadlines are data: a deal past its deadline is closed the next time anyone
-looks at it (expire_if_overdue), and the expire_transactions management
-command closes the rest. No scheduler is needed for correctness.
+Every rule lives here, on the server, so it applies however the request
+arrives (the React app, the admin, a management command). The frontend
+only shows what this layer allows.
+
+Deadlines are data: a deal past its deadline is moved on the next time
+anyone looks at it (process_if_overdue), and the process_deadlines
+management command does the rest on a schedule. No background worker is
+needed for correctness.
+
+  pending_acceptance past accept_by   -> cancelled (invitation expired)
+  awaiting_payment past pay_by        -> cancelled (buyer did not pay)
+  awaiting_dispatch past dispatch_by  -> refund_pending (seller did not dispatch)
+  awaiting_confirmation past confirm_by -> completed (buyer did not object)
 """
 import logging
 from datetime import timedelta
@@ -13,19 +23,27 @@ from django.db import transaction as db_transaction
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.notifications.services import Kind as NotifyKind
+from apps.notifications.services import notify, notify_many
 
 from .models import (
+    CreatorRole,
     FeePayer,
     Side,
     Transaction,
     TransactionEvent,
     TransactionStatus,
     fee_breakdown,
+    new_invite_token,
 )
 
 logger = logging.getLogger(__name__)
 Action = TransactionEvent.Action
 Status = TransactionStatus
+
+# Give an M-Pesa prompt this long to finish before the payment deadline
+# closes the deal.
+PAYMENT_GRACE = timedelta(minutes=3)
 
 
 class DealError(Exception):
@@ -34,6 +52,8 @@ class DealError(Exception):
 
 def rules():
     """The current limits and deadlines, for the frontend's form and help text."""
+    from apps.payments.services import payment_mode  # payments imports this module
+
     return {
         "currency": "KES",
         "fee_percent": settings.TRANSACTION_FEE_PERCENT,
@@ -41,10 +61,11 @@ def rules():
         "max_amount": settings.TRANSACTION_MAX_AMOUNT,
         "accept_hours": settings.TRANSACTION_ACCEPT_HOURS,
         "pay_hours": settings.TRANSACTION_PAY_HOURS,
+        "inspection_hours": settings.TRANSACTION_INSPECTION_HOURS,
         "dispatch_days_min": settings.TRANSACTION_DISPATCH_DAYS_MIN,
         "dispatch_days_max": settings.TRANSACTION_DISPATCH_DAYS_MAX,
         "fee_payers": [{"value": v, "label": label} for v, label in FeePayer.choices],
-        "demo_mode": True,
+        "payment_mode": payment_mode(),
     }
 
 
@@ -73,74 +94,99 @@ def _transition(deal, new_status, actor, action, note=""):
     logger.info("Deal %s: %s -> %s (%s)", deal.reference, old, new_status, action)
 
 
+def _name(user):
+    return user.get_full_name() or "The other person"
+
+
+def _link(deal):
+    return f"/transactions/{deal.reference}"
+
+
+def _everyone(deal):
+    """Buyer, seller and (for an agent's deal) the agent."""
+    return [deal.buyer, deal.seller, deal.created_by]
+
+
 def _locked(deal):
     """Re-read the deal with a row lock, so two clicks (or two people) can't
     both accept, or accept and cancel, at the same moment."""
     return Transaction.objects.select_for_update().get(pk=deal.pk)
 
 
-def _user_side(user):
-    """Which side a user may take, from their fixed account role."""
-    if user.role == User.Role.BUYER:
-        return Side.BUYER
-    if user.role == User.Role.SELLER:
-        return Side.SELLER
-    if user.role == User.Role.AGENT:
-        raise DealError("Deals arranged by agents are coming soon. For now, deals are between a buyer and a seller.")
-    raise DealError("Choose whether you are a buyer or a seller on your profile first.")
+def _role_of(user):
+    """The part a user can play, from their fixed account role."""
+    if user.role in (User.Role.BUYER, User.Role.SELLER, User.Role.AGENT):
+        return user.role
+    raise DealError("Choose whether you are a buyer, a seller or an agent on your profile first.")
 
 
-def _expire_now(deal):
-    note = (
-        "The invitation was not accepted in time."
-        if deal.status == Status.PENDING_ACCEPTANCE
-        else "Payment was not made in time."
-    )
-    _transition(deal, Status.CANCELLED, None, Action.EXPIRED, note)
+def _payment_in_progress(deal):
+    return deal.payments.filter(status="pending", created_at__gte=timezone.now() - PAYMENT_GRACE).exists()
 
 
-def expire_if_overdue(deal):
-    """Close a deal whose deadline has passed. Safe to call on every read.
-    Returns the (possibly updated) deal."""
+# --- Deadlines --------------------------------------------------------------
+
+def _handle_overdue(deal):
+    """Apply the deadline rule for the deal's current status (row locked)."""
+    if deal.status == Status.PENDING_ACCEPTANCE:
+        note = "The invitation was not accepted in time."
+        _transition(deal, Status.CANCELLED, None, Action.EXPIRED, note)
+        notify_many(_everyone(deal), NotifyKind.DEAL, f"Deal closed: {deal.title}", note, _link(deal))
+    elif deal.status == Status.AWAITING_PAYMENT:
+        if _payment_in_progress(deal):
+            return  # the buyer is entering their PIN right now
+        note = "Payment was not made in time."
+        _transition(deal, Status.CANCELLED, None, Action.EXPIRED, note)
+        notify_many(_everyone(deal), NotifyKind.DEAL, f"Deal closed: {deal.title}", note, _link(deal))
+    elif deal.status == Status.AWAITING_DISPATCH:
+        _start_refund(deal, None, "The seller did not dispatch the item in time, so the buyer is refunded.")
+    elif deal.status == Status.AWAITING_CONFIRMATION:
+        _complete(deal, None, "The inspection time ended without a dispute, so the payment was released.")
+
+
+def process_if_overdue(deal):
+    """Apply the deadline rule if the deal's deadline has passed. Safe to call
+    on every read. Returns the (possibly updated) deal."""
     if not deal.is_overdue():
         return deal
     with db_transaction.atomic():
         deal = _locked(deal)
         if deal.is_overdue():  # still overdue after taking the lock
-            _expire_now(deal)
+            _handle_overdue(deal)
+    deal.refresh_from_db()  # a payout may have moved it on again
     return deal
 
 
-def expire_overdue_deals():
-    """Close every overdue deal. Returns how many were closed."""
-    now = timezone.now()
-    overdue = Transaction.objects.filter(
-        status=Status.PENDING_ACCEPTANCE, accept_by__lte=now,
-    ) | Transaction.objects.filter(status=Status.AWAITING_PAYMENT, pay_by__lte=now)
+def process_overdue_deals():
+    """Apply every passed deadline. Returns how many deals changed."""
     count = 0
-    for deal in overdue:
+    for deal in Transaction.objects.filter(status__in=[
+        Status.PENDING_ACCEPTANCE, Status.AWAITING_PAYMENT, Status.AWAITING_DISPATCH, Status.AWAITING_CONFIRMATION,
+    ]):
         before = deal.status
-        if expire_if_overdue(deal).status != before:
+        if process_if_overdue(deal).status != before:
             count += 1
     return count
 
 
 def _clean_amount(value):
     try:
-        amount = Decimal(str(value)).quantize(Decimal("0.01"))
+        amount = Decimal(str(value))
     except (InvalidOperation, TypeError, ValueError):
         raise DealError("Enter the price as a number, for example 2500.")
+    if amount != amount.to_integral_value():
+        raise DealError("Enter the price in whole shillings: M-Pesa does not handle cents.")
     low, high = settings.TRANSACTION_MIN_AMOUNT, settings.TRANSACTION_MAX_AMOUNT
     if amount < low or amount > high:
         raise DealError(f"The price must be between KES {low:,.0f} and KES {high:,.0f}.")
-    return amount
+    return amount.quantize(Decimal("1"))
 
 
-# --- User actions -----------------------------------------------------------
+# --- Creating and joining ---------------------------------------------------
 
 @db_transaction.atomic
 def create_deal(user, *, title, description, amount, fee_payer, dispatch_days, delivery_notes=""):
-    side = _user_side(user)
+    role = _role_of(user)
     amount = _clean_amount(amount)
     if fee_payer not in FeePayer.values:
         raise DealError("Choose who pays the SafeDeal fee.")
@@ -159,107 +205,296 @@ def create_deal(user, *, title, description, amount, fee_payer, dispatch_days, d
         dispatch_days=int(dispatch_days),
         delivery_notes=delivery_notes.strip(),
         created_by=user,
-        creator_side=side,
-        buyer=user if side == Side.BUYER else None,
-        seller=user if side == Side.SELLER else None,
+        creator_side=role,
+        buyer=user if role == CreatorRole.BUYER else None,
+        seller=user if role == CreatorRole.SELLER else None,
+        seller_invite_token=new_invite_token() if role == CreatorRole.AGENT else None,
         accept_by=timezone.now() + timedelta(hours=settings.TRANSACTION_ACCEPT_HOURS),
     )
     _event(deal, Action.CREATED, user, to_status=deal.status,
-           note=f"Created by the {side.label.lower()}.")
+           note=f"Created by the {CreatorRole(role).label.lower()}.")
     return deal
 
 
-def check_can_respond(user, deal):
-    """Why this user can't accept/decline this invitation, or None if they can.
-    Used both to enforce the rules and to explain them on the invite page."""
+def check_can_respond(user, deal, side):
+    """Why this user can't accept/decline the invitation for `side`, or None
+    if they can. Used both to enforce the rules and to explain them on the
+    invitation page."""
     if deal.status != Status.PENDING_ACCEPTANCE:
         return "This invitation is no longer open."
     if deal.is_overdue():
         return "This invitation has expired."
     if user.pk == deal.created_by_id:
+        if deal.is_agent_deal:
+            return "You arranged this deal. Send this link to the person it is for."
         return "You created this deal. Send the link to the other person."
+    if deal.side_of(user):
+        return "You have already joined this deal."
+    if (side == Side.BUYER and deal.buyer_id) or (side == Side.SELLER and deal.seller_id):
+        return f"The {side.label.lower()} has already accepted this deal."
     try:
-        side = _user_side(user)
+        role = _role_of(user)
     except DealError as error:
         return str(error)
-    if side != deal.invited_side:
+    if role != side:
+        article = "an" if role == User.Role.AGENT else "a"
         return (
-            f"This deal needs a {deal.invited_side.label.lower()}, "
-            f"and your account is a {side.label.lower()} account."
+            f"This link is for the {side.label.lower()}, "
+            f"and your account is {article} {User.Role(role).label.lower()} account."
         )
     return None
 
 
-def accept_invitation(user, deal):
+def accept_invitation(user, deal, token):
     # Close an expired deal first, in its own step: raising an error below
     # would otherwise undo the expiry along with everything else.
-    deal = expire_if_overdue(deal)
+    deal = process_if_overdue(deal)
     with db_transaction.atomic():
-        return _accept(user, _locked(deal))
+        return _accept(user, _locked(deal), token)
 
 
-def _accept(user, deal):
-    problem = check_can_respond(user, deal)
+def _accept(user, deal, token):
+    side = deal.side_for_token(token)
+    problem = check_can_respond(user, deal, side)
     if problem:
         raise DealError(problem)
 
-    now = timezone.now()
-    if deal.invited_side == Side.BUYER:
+    if side == Side.BUYER:
         deal.buyer = user
     else:
         deal.seller = user
+    note = f"Accepted by the {side.label.lower()}."
+
+    if deal.missing_sides():  # an agent's deal still waiting for the other person
+        deal.save()
+        waiting = deal.missing_sides()[0].label.lower()
+        _event(deal, Action.ACCEPTED, user, note=f"{note} Waiting for the {waiting}.")
+        notify(deal.created_by, NotifyKind.DEAL, f"{_name(user)} accepted as the {side.label.lower()}: {deal.title}",
+               f"Still waiting for the {waiting} to accept.", _link(deal))
+        return deal
+
+    now = timezone.now()
     deal.accepted_at = now
     deal.pay_by = now + timedelta(hours=settings.TRANSACTION_PAY_HOURS)
-    _transition(deal, Status.AWAITING_PAYMENT, user, Action.ACCEPTED,
-                f"Accepted by the {deal.invited_side.label.lower()}.")
+    _transition(deal, Status.AWAITING_PAYMENT, user, Action.ACCEPTED, note)
+    notify_many(_everyone(deal), NotifyKind.DEAL, f"Deal accepted: {deal.title}",
+                "Everyone has accepted. The deal now waits for the buyer's M-Pesa payment.", _link(deal),
+                exclude=user)
     return deal
 
 
-def decline_invitation(user, deal, reason=""):
-    # Declining ends the deal, so it needs the same checks as accepting:
-    # someone who merely saw a forwarded link must not be able to kill it.
-    deal = expire_if_overdue(deal)
+def decline_invitation(user, deal, token, reason=""):
+    deal = process_if_overdue(deal)
     with db_transaction.atomic():
-        return _decline(user, _locked(deal), reason)
+        return _decline(user, _locked(deal), token, reason)
 
 
-def _decline(user, deal, reason):
-    problem = check_can_respond(user, deal)
+def _decline(user, deal, token, reason):
+    side = deal.side_for_token(token)
+    problem = check_can_respond(user, deal, side)
     if problem:
         raise DealError(problem)
-    note = f"Declined by the {deal.invited_side.label.lower()}."
+    note = f"Declined by the {side.label.lower()}."
     if reason.strip():
         note += f" Reason: {reason.strip()}"
     _transition(deal, Status.CANCELLED, user, Action.DECLINED, note)
+    notify_many(_everyone(deal), NotifyKind.DEAL, f"Deal declined: {deal.title}", note, _link(deal), exclude=user)
     return deal
 
+
+# --- Cancelling before payment ------------------------------------------------
 
 CANCELLABLE = {Status.PENDING_ACCEPTANCE, Status.AWAITING_PAYMENT}
 
 
 def check_can_cancel(user, deal):
     if deal.status not in CANCELLABLE:
-        return "This deal can no longer be cancelled here. Once payment is secured, use a dispute instead."
+        return "This deal can no longer be cancelled. Once the payment is secured, use a dispute instead."
     if deal.status == Status.PENDING_ACCEPTANCE and user.pk != deal.created_by_id:
         return "Only the person who created the deal can cancel it before it is accepted."
-    if not deal.side_of(user):
-        return "Only the buyer or the seller can cancel this deal."
+    if not (deal.side_of(user) or user.pk == deal.agent_id):
+        return "Only the people on this deal can cancel it."
+    if deal.status == Status.AWAITING_PAYMENT and _payment_in_progress(deal):
+        return "An M-Pesa payment is in progress. Wait a few minutes for it to finish."
     return None
 
 
-def cancel_deal(user, deal, reason=""):
-    deal = expire_if_overdue(deal)
-    with db_transaction.atomic():
-        return _cancel(user, _locked(deal), reason)
-
-
-def _cancel(user, deal, reason):
-    problem = check_can_cancel(user, deal)
-    if problem:
-        raise DealError(problem)
+def _role_label(deal, user):
     side = deal.side_of(user)
-    note = f"Cancelled by the {side.label.lower()}."
+    return side.label.lower() if side else "agent"
+
+
+def cancel_deal(user, deal, reason=""):
+    deal = process_if_overdue(deal)
+    with db_transaction.atomic():
+        deal = _locked(deal)
+        problem = check_can_cancel(user, deal)
+        if problem:
+            raise DealError(problem)
+        note = f"Cancelled by the {_role_label(deal, user)}."
+        if reason.strip():
+            note += f" Reason: {reason.strip()}"
+        _transition(deal, Status.CANCELLED, user, Action.CANCELLED, note)
+        notify_many(_everyone(deal), NotifyKind.DEAL, f"Deal cancelled: {deal.title}", note, _link(deal), exclude=user)
+    return deal
+
+
+# --- Payment (called by apps.payments) ----------------------------------------
+
+def payment_secured(deal, payment):
+    """The buyer's M-Pesa payment arrived in escrow. The caller holds the
+    deal's row lock. Starts the seller's dispatch clock."""
+    now = timezone.now()
+    deal.paid_at = now
+    receipt = f" M-Pesa receipt {payment.mpesa_receipt}." if payment.mpesa_receipt else ""
+    _transition(deal, Status.PAYMENT_SECURED, None, Action.PAYMENT_SECURED,
+                f"KES {payment.amount:,.0f} received from the buyer and held by SafeDeal.{receipt}")
+    deal.dispatch_by = now + timedelta(days=deal.dispatch_days)
+    _transition(deal, Status.AWAITING_DISPATCH, None, Action.STATUS_CHANGED,
+                f"The seller has {deal.dispatch_days} {'day' if deal.dispatch_days == 1 else 'days'} to dispatch.")
+    notify(deal.seller, NotifyKind.DEAL, f"Payment secured: {deal.title}",
+           "The buyer's money is held by SafeDeal. You can now send the item and record the dispatch.",
+           _link(deal))
+    notify_many([deal.buyer, deal.created_by], NotifyKind.DEAL, f"Payment received: {deal.title}",
+                "Your payment is held by SafeDeal until the item is delivered and confirmed.", _link(deal),
+                exclude=deal.seller)
+
+
+def record_payout(deal, note):
+    """A payout out of escrow reached its recipient (timeline only)."""
+    _event(deal, Action.PAYOUT_SENT, None, note=note)
+
+
+def mark_refunded(deal, note):
+    """The refund payout reached the buyer. The caller holds the row lock."""
+    _transition(deal, Status.REFUNDED, None, Action.PAYOUT_SENT, note)
+    notify_many(_everyone(deal), NotifyKind.DEAL, f"Refund sent: {deal.title}", note, _link(deal))
+
+
+# --- Delivery -----------------------------------------------------------------
+
+def _must_be(user, deal, side, action):
+    if deal.side_of(user) != side:
+        raise DealError(f"Only the {side.label.lower()} can {action}.")
+
+
+@db_transaction.atomic
+def mark_dispatched(user, deal, *, method, courier="", tracking_number="", note=""):
+    from apps.shipments.models import Shipment
+
+    deal = _locked(deal)
+    _must_be(user, deal, Side.SELLER, "record the dispatch")
+    if deal.status != Status.AWAITING_DISPATCH:
+        raise DealError("The item can be marked as dispatched only after the payment is secured.")
+    if method not in Shipment.Method.values:
+        raise DealError("Choose how the item is being delivered.")
+    if method == Shipment.Method.COURIER and not courier.strip():
+        raise DealError("Enter the courier's name.")
+    shipment = Shipment.objects.create(
+        transaction=deal, method=method, courier=courier.strip(), tracking_number=tracking_number.strip(),
+        note=note.strip(),
+    )
+    details = shipment.get_method_display()
+    if shipment.courier:
+        details += f": {shipment.courier}"
+    if shipment.tracking_number:
+        details += f", tracking number {shipment.tracking_number}"
+    _transition(deal, Status.SHIPPED, user, Action.DISPATCHED, f"{details}.{' ' + shipment.note if shipment.note else ''}")
+    notify_many([deal.buyer, deal.created_by], NotifyKind.DEAL, f"Your item is on its way: {deal.title}",
+                details, _link(deal), exclude=user)
+    return deal
+
+
+def _start_inspection(deal, user, note):
+    deal.shipment.delivered_at = timezone.now()
+    deal.shipment.delivered_marked_by = user
+    deal.shipment.save(update_fields=["delivered_at", "delivered_marked_by"])
+    _transition(deal, Status.DELIVERED, user, Action.DELIVERED, note)
+    deal.confirm_by = timezone.now() + timedelta(hours=settings.TRANSACTION_INSPECTION_HOURS)
+    _transition(deal, Status.AWAITING_CONFIRMATION, None, Action.STATUS_CHANGED,
+                f"The buyer has {settings.TRANSACTION_INSPECTION_HOURS} hours to inspect the item and "
+                "confirm, or open a dispute.")
+
+
+@db_transaction.atomic
+def mark_delivered(user, deal):
+    """Seller or buyer records that the item arrived. Starts the buyer's
+    inspection time."""
+    deal = _locked(deal)
+    side = deal.side_of(user)
+    if not side:
+        raise DealError("Only the buyer or the seller can record the delivery.")
+    if deal.status != Status.SHIPPED:
+        raise DealError("Only a dispatched item can be marked as delivered.")
+    _start_inspection(deal, user, f"Marked as delivered by the {side.label.lower()}.")
+    if side == Side.SELLER:
+        notify(deal.buyer, NotifyKind.DEAL, f"Delivered: {deal.title}",
+               f"Check the item. Confirm it is as agreed, or open a dispute within "
+               f"{settings.TRANSACTION_INSPECTION_HOURS} hours.", _link(deal))
+    return deal
+
+
+@db_transaction.atomic
+def confirm_receipt(user, deal):
+    """The buyer is happy: release the payment to the seller."""
+    deal = _locked(deal)
+    _must_be(user, deal, Side.BUYER, "confirm receipt")
+    if deal.status == Status.SHIPPED:  # confirmed without marking delivered first
+        _start_inspection(deal, user, "Received by the buyer.")
+    if deal.status != Status.AWAITING_CONFIRMATION:
+        raise DealError("You can confirm only after the item has been dispatched.")
+    _complete(deal, user, "The buyer confirmed the item is as agreed.")
+    return deal
+
+
+def _complete(deal, actor, note):
+    """Close the deal and pay the seller out of escrow (row locked)."""
+    from apps.payments import services as payments
+
+    _transition(deal, Status.COMPLETED, actor, Action.RELEASED, note)
+    payments.create_payout(deal, kind="release")
+    notify_many(_everyone(deal), NotifyKind.DEAL, f"Deal completed: {deal.title}",
+                f"{note} SafeDeal is sending the seller's money by M-Pesa.", _link(deal), exclude=actor)
+
+
+@db_transaction.atomic
+def refund_by_seller(user, deal, reason=""):
+    """The seller can't deliver after all: give the buyer their money back."""
+    deal = _locked(deal)
+    _must_be(user, deal, Side.SELLER, "refund the buyer")
+    if deal.status != Status.AWAITING_DISPATCH:
+        raise DealError("A refund can be started this way only before the item is dispatched.")
+    note = "The seller cancelled and refunded the buyer."
     if reason.strip():
         note += f" Reason: {reason.strip()}"
-    _transition(deal, Status.CANCELLED, user, Action.CANCELLED, note)
+    _start_refund(deal, user, note)
     return deal
+
+
+def _start_refund(deal, actor, note):
+    from apps.payments import services as payments
+
+    _transition(deal, Status.REFUND_PENDING, actor, Action.REFUND_STARTED, note)
+    payments.create_payout(deal, kind="refund")
+    notify_many(_everyone(deal), NotifyKind.DEAL, f"Refund started: {deal.title}", note, _link(deal), exclude=actor)
+
+
+# --- Used by apps.disputes ------------------------------------------------------
+# Disputes change a deal's status only through these, so the status rules and
+# the deal's timeline apply. The caller holds the row lock (lock_deal) inside
+# its own database transaction.
+
+lock_deal = _locked
+
+
+def mark_disputed(deal, user, note):
+    _transition(deal, Status.DISPUTED, user, Action.DISPUTE_OPENED, note)
+
+
+def settle_dispute(deal, staff_user, *, refund, note):
+    """Staff decision: refund the buyer, or release the payment to the seller."""
+    from apps.payments import services as payments
+
+    _transition(deal, Status.REFUND_PENDING if refund else Status.COMPLETED, staff_user,
+                Action.DISPUTE_RESOLVED, note)
+    payments.create_payout(deal, kind="refund" if refund else "release")

@@ -70,6 +70,13 @@ export function AuthProvider({ children }) {
     return verification
   }, [])
 
+  // Continue with Google: the server has already signed this user in.
+  const signedInWith = useCallback((signedIn) => {
+    setUser(signedIn)
+    setStatus('authenticated')
+    setPending(null)
+  }, [])
+
   // Step 2: the emailed code. This is what really signs the user in.
   const verifyCode = useCallback(async (code) => {
     const signedIn = await authApi.verifyCode(code)
@@ -114,10 +121,11 @@ export function AuthProvider({ children }) {
       resendCode,
       cancelVerification,
       logout,
+      signedInWith,
       setUser,
       refreshSession,
     }),
-    [user, status, pending, login, register, verifyCode, resendCode, cancelVerification, logout, refreshSession],
+    [user, status, pending, login, register, verifyCode, resendCode, cancelVerification, logout, signedInWith, refreshSession],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -198,3 +198,32 @@
 .sd-steps-mini .is-current { color: var(--sd-espresso); font-weight: 600; }
 .sd-steps-mini .is-current .sd-steps-mini-dot { border-color: var(--sd-orange-strong); background: var(--sd-orange-strong); color: var(--sd-white); }
 .sd-steps-mini .is-done .sd-steps-mini-dot { border-color: var(--sd-green); background: var(--sd-green); color: var(--sd-white); }
+
+/* ---- Continue with Google (GoogleSignIn.jsx) ----------------------------- */
+.sd-google__button { display: flex; justify-content: center; min-height: 0; }
+.sd-google.is-ready .sd-google__button { min-height: 44px; }
+.sd-google__busy { margin: 0.5rem 0 0; text-align: center; font-size: 0.88rem; color: var(--sd-text-muted); }
+.sd-or {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.25rem 0;
+  font-size: 0.82rem;
+  color: var(--sd-text-muted);
+}
+.sd-or::before, .sd-or::after { content: ''; flex: 1; height: 1px; background: var(--sd-border-strong); }
+
+/* ---- Finish Google sign-up: who Google says you are ---------------------- */
+.sd-google-who {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+  border: 1px solid var(--sd-border);
+  border-radius: var(--sd-radius);
+  background: var(--sd-white);
+  font-size: 0.92rem;
+}
+.sd-google-who i { font-size: 1.25rem; color: var(--sd-green-strong); }
+.sd-google-who strong { color: var(--sd-espresso); overflow-wrap: anywhere; }

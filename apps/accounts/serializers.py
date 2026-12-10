@@ -88,6 +88,30 @@ class RegisterSerializer(serializers.Serializer):
         return attrs
 
 
+class GoogleCredentialSerializer(serializers.Serializer):
+    credential = serializers.CharField(max_length=4096, error_messages={
+        "required": "Google did not send a sign-in token. Please try again.",
+        "blank": "Google did not send a sign-in token. Please try again.",
+    })
+
+
+class GoogleSignupSerializer(serializers.Serializer):
+    """What a new Google user adds: Google gives us neither role nor phone."""
+
+    first_name = serializers.CharField(max_length=150, trim_whitespace=True)
+    last_name = serializers.CharField(max_length=150, trim_whitespace=True)
+    phone_number = serializers.CharField(max_length=30, error_messages={
+        "required": "Enter your phone number.", "blank": "Enter your phone number.",
+    })
+    role = serializers.ChoiceField(choices=ROLE_CHOICES, error_messages={
+        "required": "Choose how you will use SafeDeal.",
+        "invalid_choice": "Choose buyer, seller or agent.",
+    })
+
+    def validate_phone_number(self, value):
+        return clean_phone(value)
+
+
 class CodeSerializer(serializers.Serializer):
     """The 6-digit emailed code. Spaces are allowed ("123 456")."""
 

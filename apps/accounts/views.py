@@ -12,10 +12,13 @@ Security notes
   password-reset are anonymous by nature, so they are wrapped in
   `csrf_protect` to stop other websites from submitting them on a user's
   behalf ("login CSRF").
+* "Continue with Google" (google.py) signs in without the emailed code:
+  Google has already checked the person. Staff accounts can't use it.
 * Sensitive endpoints are rate-limited (see DEFAULT_THROTTLE_RATES).
 * Error messages for login and password reset are deliberately generic, so
   they do not reveal which email addresses have accounts.
 """
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
@@ -27,9 +30,11 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from . import otp, services
+from . import google, otp, services
 from .serializers import (
     CodeSerializer,
+    GoogleCredentialSerializer,
+    GoogleSignupSerializer,
     LoginSerializer,
     PasswordChangeSerializer,
     PasswordResetConfirmSerializer,
@@ -221,6 +226,75 @@ class CancelCodeView(PendingCodeView):
     def post(self, request):
         otp.clear_pending(request)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# --- Continue with Google (see google.py) ------------------------------------
+
+def google_profile_data(profile):
+    return {"email": profile.email, "first_name": profile.first_name, "last_name": profile.last_name}
+
+
+def sign_in(request, user):
+    otp.clear_pending(request)
+    google.clear_signup(request)
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    return Response({"user": UserSerializer(user).data})
+
+
+class GoogleConfigView(APIView):
+    """The public client ID for Google's button, or null to hide the button."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response({"client_id": settings.GOOGLE_CLIENT_ID if google.is_enabled() else None})
+
+
+class GoogleSignInView(AnonymousAuthView):
+    """Check Google's token, then sign in (no emailed code) or start sign-up."""
+
+    def post(self, request):
+        serializer = GoogleCredentialSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            profile = google.verify_token(serializer.validated_data["credential"])
+            user = google.find_or_link(profile)
+        except google.GoogleAuthError as error:
+            return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+        if user is not None:
+            return sign_in(request, user)
+        otp.clear_pending(request)
+        google.start_signup(request, profile)
+        return Response({"needs_signup": True, "profile": google_profile_data(profile)})
+
+
+class GoogleSignupView(AnonymousAuthView):
+    """New Google users: GET shows what Google told us; POST adds role and
+    phone, creates the account and signs them in."""
+
+    def no_signup(self):
+        return Response(
+            {"detail": "Your Google sign-up has expired. Please continue with Google again.", "code": "no_pending"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    def get(self, request):
+        profile = google.get_signup(request)
+        return Response({"profile": google_profile_data(profile)}) if profile else self.no_signup()
+
+    def post(self, request):
+        profile = google.get_signup(request)
+        if profile is None:
+            return self.no_signup()
+        serializer = GoogleSignupSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            user = google.create_account(profile, **serializer.validated_data)
+        except google.GoogleAuthError as error:
+            return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+        response = sign_in(request, user)
+        response.status_code = status.HTTP_201_CREATED
+        return response
 
 
 class LogoutView(APIView):

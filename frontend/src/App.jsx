@@ -5,11 +5,17 @@ import PublicLayout from './components/layout/PublicLayout.jsx'
 import { GuestRoute, ProtectedRoute } from './components/routing/RouteGuards.jsx'
 import AboutPage from './pages/AboutPage.jsx'
 import DashboardPage from './pages/app/DashboardPage.jsx'
+import DisputeDetailPage from './pages/app/DisputeDetailPage.jsx'
+import DisputesPage from './pages/app/DisputesPage.jsx'
+import HistoryPage from './pages/app/HistoryPage.jsx'
 import NewTransactionPage from './pages/app/NewTransactionPage.jsx'
+import NotificationsPage from './pages/app/NotificationsPage.jsx'
+import OpenDisputePage from './pages/app/OpenDisputePage.jsx'
 import ProfilePage from './pages/app/ProfilePage.jsx'
 import TransactionDetailPage from './pages/app/TransactionDetailPage.jsx'
 import TransactionsListPage from './pages/app/TransactionsListPage.jsx'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage.jsx'
+import GoogleSignupPage from './pages/auth/GoogleSignupPage.jsx'
 import LoginPage from './pages/auth/LoginPage.jsx'
 import RegisterPage from './pages/auth/RegisterPage.jsx'
 import ResetPasswordPage from './pages/auth/ResetPasswordPage.jsx'
@@ -19,7 +25,7 @@ import HomePage from './pages/HomePage.jsx'
 import HowItWorksPage from './pages/HowItWorksPage.jsx'
 import InvitePage from './pages/InvitePage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
-import PlaceholderPage from './pages/PlaceholderPage.jsx'
+import LegalPage from './pages/LegalPage.jsx'
 import RoleServicesPage from './pages/RoleServicesPage.jsx'
 
 export default function App() {
@@ -35,10 +41,10 @@ export default function App() {
         <Route path="agents" element={<RoleServicesPage key="agents" roleKey="agents" />} />
         <Route path="about" element={<AboutPage />} />
         <Route path="contact" element={<ContactPage />} />
-        {/* Legal documents still to be written */}
-        <Route path="terms" element={<PlaceholderPage title="Terms of Service" />} />
-        <Route path="privacy" element={<PlaceholderPage title="Privacy Policy" />} />
-        <Route path="dispute-policy" element={<PlaceholderPage title="Dispute Policy" />} />
+        {/* Terms, privacy and dispute rules (content in constants/legal.js) */}
+        <Route path="terms" element={<LegalPage key="terms" docKey="terms" />} />
+        <Route path="privacy" element={<LegalPage key="privacy" docKey="privacy" />} />
+        <Route path="dispute-policy" element={<LegalPage key="dispute-policy" docKey="dispute-policy" />} />
         {/* Deal invitation link: works signed in or out (the page explains what to do) */}
         <Route path="deal/:token" element={<InvitePage />} />
         <Route path="*" element={<NotFoundPage />} />
@@ -48,6 +54,8 @@ export default function App() {
       <Route element={<GuestRoute />}>
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
+        {/* New "Continue with Google" users: choose role + phone */}
+        <Route path="register/google" element={<GoogleSignupPage />} />
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
         {/* Step 2 of sign-in / sign-up: the emailed code */}
         <Route path="verify" element={<VerifyCodePage />} />
@@ -63,6 +71,11 @@ export default function App() {
           <Route path="transactions" element={<TransactionsListPage />} />
           <Route path="transactions/new" element={<NewTransactionPage />} />
           <Route path="transactions/:reference" element={<TransactionDetailPage />} />
+          <Route path="disputes" element={<DisputesPage />} />
+          <Route path="disputes/new" element={<OpenDisputePage />} />
+          <Route path="disputes/:reference" element={<DisputeDetailPage />} />
+          <Route path="history" element={<HistoryPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
         </Route>
       </Route>
     </Routes>

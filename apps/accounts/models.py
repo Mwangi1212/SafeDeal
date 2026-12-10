@@ -59,6 +59,9 @@ class User(AbstractUser):
     # True once the person has typed a code we emailed them, proving the
     # address is theirs. Set by the sign-up code or by any later sign-in code.
     email_verified = models.BooleanField(default=False)
+    # Google's permanent ID for this person ("sub"), once they have used
+    # "Continue with Google". Empty (NULL) for password-only accounts.
+    google_sub = models.CharField(max_length=255, unique=True, null=True, blank=True, editable=False)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["first_name", "last_name"]

@@ -2,10 +2,7 @@ import { NavLink } from 'react-router-dom'
 
 import Logo from '../brand/Logo.jsx'
 
-/**
- * Main navigation for signed-in users. Items marked `soon` belong to later
- * development phases and are shown disabled so the layout is final.
- */
+/** Main navigation for signed-in users. */
 const NAV = [
   {
     heading: 'Overview',
@@ -16,20 +13,20 @@ const NAV = [
     items: [
       { to: '/transactions/new', icon: 'plus-circle', label: 'New transaction' },
       { to: '/transactions', icon: 'arrow-left-right', label: 'My transactions', end: true },
-      { icon: 'exclamation-octagon', label: 'Disputes', soon: true },
-      { icon: 'clock-history', label: 'History', soon: true },
+      { to: '/disputes', icon: 'exclamation-octagon', label: 'Disputes' },
+      { to: '/history', icon: 'clock-history', label: 'History' },
     ],
   },
   {
     heading: 'Account',
     items: [
-      { icon: 'bell', label: 'Notifications', soon: true },
+      { to: '/notifications', icon: 'bell', label: 'Notifications', badge: 'unread' },
       { to: '/profile', icon: 'person-circle', label: 'Profile' },
     ],
   },
 ]
 
-export default function Sidebar({ open, onClose, onLogout }) {
+export default function Sidebar({ open, onClose, onLogout, unread = 0 }) {
   return (
     <>
       <aside id="sd-sidebar" className={`sd-sidebar ${open ? 'is-open' : ''}`} aria-label="Account navigation">
@@ -47,18 +44,16 @@ export default function Sidebar({ open, onClose, onLogout }) {
               <ul>
                 {group.items.map((item) => (
                   <li key={item.label}>
-                    {item.soon ? (
-                      <span className="sd-sidebar-link is-disabled" aria-disabled="true">
-                        <i className={`bi bi-${item.icon}`} aria-hidden="true" />
-                        {item.label}
-                        <span className="sd-soon">Soon</span>
-                      </span>
-                    ) : (
-                      <NavLink to={item.to} end={item.end} className="sd-sidebar-link" onClick={onClose}>
-                        <i className={`bi bi-${item.icon}`} aria-hidden="true" />
-                        {item.label}
-                      </NavLink>
-                    )}
+                    <NavLink to={item.to} end={item.end} className="sd-sidebar-link" onClick={onClose}>
+                      <i className={`bi bi-${item.icon}`} aria-hidden="true" />
+                      {item.label}
+                      {item.badge === 'unread' && unread > 0 && (
+                        <span className="sd-sidebar-count">
+                          {unread > 99 ? '99+' : unread}
+                          <span className="visually-hidden"> unread</span>
+                        </span>
+                      )}
+                    </NavLink>
                   </li>
                 ))}
               </ul>

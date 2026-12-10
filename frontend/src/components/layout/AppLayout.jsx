@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 
+import { fetchUnreadCount, NOTIFICATIONS_CHANGED } from '../../api/notifications.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import Sidebar from './Sidebar.jsx'
 import UserMenu from './UserMenu.jsx'
@@ -14,10 +15,21 @@ export default function AppLayout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [unread, setUnread] = useState(0)
 
   useEffect(() => {
     setMenuOpen(false)
     window.scrollTo(0, 0)
+  }, [pathname])
+
+  // Unread-notification count for the sidebar badge: refreshed on every page
+  // change and whenever the notifications page marks something as read.
+  useEffect(() => {
+    let alive = true
+    const refresh = () => fetchUnreadCount().then((n) => { if (alive) setUnread(n) }).catch(() => {})
+    refresh()
+    window.addEventListener(NOTIFICATIONS_CHANGED, refresh)
+    return () => { alive = false; window.removeEventListener(NOTIFICATIONS_CHANGED, refresh) }
   }, [pathname])
 
   const handleLogout = async () => {
@@ -28,7 +40,7 @@ export default function AppLayout() {
   return (
     <div className="sd-app">
       <a href="#main-content" className="sd-skip-link">Skip to main content</a>
-      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} onLogout={handleLogout} />
+      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} onLogout={handleLogout} unread={unread} />
 
       <div className="sd-app-body">
         <header className="sd-topbar">
@@ -45,7 +57,7 @@ export default function AppLayout() {
 
           <div className="sd-topbar-notice">
             <i className="bi bi-info-circle" aria-hidden="true" />
-            <span>Development mode: payments are simulated.</span>
+            <span>Development: M-Pesa test system, no real money moves.</span>
           </div>
 
           <UserMenu user={user} onLogout={handleLogout} />

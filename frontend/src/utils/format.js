@@ -31,20 +31,32 @@ export function timeLeft(iso, now = Date.now()) {
   return plural(Math.max(minutes, 1), 'minute')
 }
 
-/** Client-side fee preview, in whole cents so it rounds exactly like the
- * server (half-up). The server recalculates and stores the real figure. */
+/** Client-side fee preview, in whole shillings (M-Pesa has no cents), rounded
+ * half up exactly like the server. The server recalculates and stores the
+ * real figure. */
 export function feeQuote(amount, feePercent, feePayer) {
-  const priceCents = Math.round(Number(amount) * 100)
-  if (!Number.isFinite(priceCents) || priceCents <= 0) return null
-  const feeCents = Math.round((priceCents * Number(feePercent)) / 100)
-  const buyerCents = feePayer === 'buyer' ? feeCents : feePayer === 'seller' ? 0 : Math.round(feeCents / 2)
-  const sellerCents = feeCents - buyerCents
-  const kes = (cents) => cents / 100
+  const price = Number(amount)
+  if (!Number.isFinite(price) || price <= 0) return null
+  const fee = Math.round((price * Number(feePercent)) / 100)
+  const buyerFee = feePayer === 'buyer' ? fee : feePayer === 'seller' ? 0 : Math.round(fee / 2)
+  const sellerFee = fee - buyerFee
   return {
-    fee: kes(feeCents),
-    buyerFee: kes(buyerCents),
-    sellerFee: kes(sellerCents),
-    buyerPays: kes(priceCents + buyerCents),
-    sellerReceives: kes(priceCents - sellerCents),
+    fee,
+    buyerFee,
+    sellerFee,
+    buyerPays: price + buyerFee,
+    sellerReceives: price - sellerFee,
   }
+}
+
+/** "just now", "5 minutes ago", "3 hours ago", "yesterday", then the date. */
+export function timeAgo(iso, now = Date.now()) {
+  if (!iso) return ''
+  const minutes = Math.floor((now - new Date(iso).getTime()) / 60000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`
+  if (hours < 48) return 'yesterday'
+  return formatDate(iso)
 }

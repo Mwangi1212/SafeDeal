@@ -31,7 +31,7 @@ const TRUST_HIGHLIGHTS = [
   {
     icon: 'bank',
     title: 'Structured dispute resolution',
-    text: 'If something goes wrong, either party can open a dispute with evidence. Funds stay put until it is reviewed.',
+    text: 'If something goes wrong, either party can open a dispute and explain what happened. Funds stay put until it is reviewed.',
   },
 ]
 
@@ -39,7 +39,7 @@ const PROBLEMS = [
   {
     icon: 'exclamation-triangle',
     problem: 'Payment fraud',
-    answer: 'Sellers are paid only after the buyer confirms receipt, so paying a fake seller gets them nothing.',
+    answer: 'Sellers are paid only after the buyer confirms receipt or the inspection time ends, so a fake seller who never delivers gets nothing.',
   },
   {
     icon: 'box2',
@@ -59,7 +59,7 @@ const PROBLEMS = [
   {
     icon: 'question-octagon',
     problem: 'Difficult dispute resolution',
-    answer: 'A defined dispute process with categories, evidence and admin review replaces arguing in DMs.',
+    answer: 'A defined dispute process with categories, a message thread and review by SafeDeal staff replaces arguing in DMs.',
   },
 ]
 
@@ -68,13 +68,13 @@ const BENEFITS = {
     'Pay without fear of disappearing sellers',
     'Inspect goods before the seller is paid',
     'Raise a dispute if the item is wrong or damaged',
-    'Keep a receipt and full history of every deal',
+    'Keep M-Pesa receipt numbers and the full history of every deal',
   ],
   sellers: [
     'Know the payment is real before you ship',
     'Build trust with first-time buyers',
-    'Show proof of dispatch and delivery',
-    'Get paid on a fixed timeline, without endless delays',
+    'Record the courier and tracking number on the deal',
+    'Get paid automatically if the buyer never responds',
   ],
 }
 

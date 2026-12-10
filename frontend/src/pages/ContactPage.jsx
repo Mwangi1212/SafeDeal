@@ -3,25 +3,31 @@ import SectionHeader from '../components/ui/SectionHeader.jsx'
 import usePageTitle from '../hooks/usePageTitle.js'
 import './landing.css'
 
-// Placeholder contact details — replace before launch.
 const CHANNELS = [
-  { icon: 'envelope', title: 'Email', value: 'support@safedeal.example', note: 'We reply within one business day.' },
-  { icon: 'telephone', title: 'Phone', value: '+254 700 000 000', note: 'Mon–Fri, 8:00am – 6:00pm EAT' },
-  { icon: 'geo-alt', title: 'Office', value: 'Nairobi, Kenya', note: 'Visits by appointment only.' },
+  { icon: 'telephone', title: 'Phone', value: '0724 868 520', href: 'tel:+254724868520', note: 'Call us about SafeDeal or a transaction.' },
+  { icon: 'geo-alt', title: 'Location', value: 'Nairobi, Kenya', note: 'SafeDeal serves buyers and sellers across Kenya.' },
 ]
 
 const FAQ = [
   {
     q: 'I have a problem with a specific transaction.',
-    a: 'Open the transaction in your dashboard and raise a dispute there. That keeps the evidence attached to the deal and pauses the payment.',
+    a: 'Open the transaction in your dashboard and raise a dispute there. That keeps everything attached to the deal and freezes the payment.',
   },
   {
     q: 'Is SafeDeal a marketplace?',
     a: 'No. You find the buyer or seller anywhere you like; SafeDeal protects the payment and delivery.',
   },
   {
+    q: 'How do I pay?',
+    a: 'With M-Pesa. On the deal page, enter your M-Pesa number and you get a PIN prompt on your phone. The money goes to SafeDeal, not to the seller.',
+  },
+  {
+    q: 'When is the seller paid?',
+    a: 'When you confirm the item is as agreed, or when your inspection time ends without a dispute. SafeDeal then sends the money to the seller by M-Pesa.',
+  },
+  {
     q: 'Is my money really being held right now?',
-    a: 'Not yet. SafeDeal is in development and payments are simulated. No real funds are collected.',
+    a: "Not yet. SafeDeal is in development and runs on M-Pesa's test system, so no real money is collected.",
   },
 ]
 
@@ -42,11 +48,13 @@ export default function ContactPage() {
         <div className="container">
           <div className="row g-4 mb-5">
             {CHANNELS.map((c, i) => (
-              <Reveal key={c.title} className="col-md-4" delay={i}>
+              <Reveal key={c.title} className="col-md-6" delay={i}>
                 <article className="sd-card sd-feature h-100">
                   <span className="sd-icon-tile"><i className={`bi bi-${c.icon}`} aria-hidden="true" /></span>
                   <h3>{c.title}</h3>
-                  <p className="fw-semibold text-body mb-1">{c.value}</p>
+                  <p className="fw-semibold text-body mb-1">
+                    {c.href ? <a href={c.href}>{c.value}</a> : c.value}
+                  </p>
                   <p>{c.note}</p>
                 </article>
               </Reveal>

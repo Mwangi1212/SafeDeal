@@ -3,8 +3,8 @@
  * (/buyers, /sellers, /agents). One source, so the menu and the pages always
  * match. Each service's `id` is the section anchor on the role page.
  *
- * Wording rule: describe how SafeDeal works, never promise fee amounts,
- * commissions or licences that haven't been decided.
+ * Wording rule: describe only what SafeDeal actually does. No fee amounts,
+ * commissions, licences or statistics that aren't in the product.
  */
 export const ROLE_NAV = [
   {
@@ -44,7 +44,7 @@ export const ROLE_NAV = [
         icon: 'exclamation-octagon',
         title: 'Raise a dispute',
         summary: 'Funds stay held while it is reviewed',
-        body: 'If something is wrong, open a dispute. The money stays held while both sides add evidence and the case is reviewed against published rules.',
+        body: 'If something is wrong, open a dispute. The money stays held while both sides explain what happened and SafeDeal reviews the case against the published dispute policy.',
       },
     ],
     trust: 'The seller is paid only after you confirm, or after your inspection time ends without a complaint',
@@ -79,8 +79,8 @@ export const ROLE_NAV = [
         id: 'proof',
         icon: 'truck',
         title: 'Record dispatch and delivery',
-        summary: 'Proof attached to the deal',
-        body: 'Add the courier and tracking number or confirm an in-person handover. The proof stays on the deal timeline for both sides to see.',
+        summary: 'Details recorded on the deal',
+        body: 'Add the courier and tracking number, or record an in-person handover. The details stay on the deal timeline for both sides to see.',
       },
       {
         id: 'fair-rules',
@@ -112,6 +112,13 @@ export const ROLE_NAV = [
         body: 'Enter the terms once. The buyer and the seller each review and accept them, so nobody can later claim different terms were agreed.',
       },
       {
+        id: 'two-links',
+        icon: 'link-45deg',
+        title: 'One link for each side',
+        summary: 'Buyer and seller accept the same terms',
+        body: 'You get two invitation links: one for the buyer and one for the seller. The deal starts only when both have accepted, and the buyer then pays SafeDeal by M-Pesa.',
+      },
+      {
         id: 'track-deals',
         icon: 'kanban',
         title: 'Track every deal you broker',
@@ -119,7 +126,7 @@ export const ROLE_NAV = [
         body: 'See the status of each deal you arranged, what is waiting on whom, and the full history if a question comes up later.',
       },
     ],
-    trust: 'Built for trusted intermediaries',
+    trust: 'The money is held by SafeDeal, not by you or either party, until the deal is done',
     cta: 'Sign up as an agent',
   },
 ]

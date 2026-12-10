@@ -1,18 +1,19 @@
 from django.conf import settings
 from rest_framework import serializers
 
+from apps.payments import services as payments
+from apps.payments.serializers import PaymentSerializer, PayoutSerializer
+
 from . import services
-from .models import FeePayer, Transaction, TransactionEvent
+from .models import FeePayer, Side, Transaction, TransactionEvent
 
 
 def person(user):
-    """What one party may see about the other: their name. Never email,
-    phone or ID details."""
+    """What one party may see about another: their name only. Never their
+    email or phone number."""
     if user is None:
         return None
-    return {
-        "name": user.get_full_name() or "SafeDeal user",
-    }
+    return {"name": user.get_full_name() or "SafeDeal user"}
 
 
 def money(value):
@@ -45,6 +46,8 @@ class CreateDealSerializer(serializers.Serializer):
     delivery_notes = serializers.CharField(max_length=500, required=False, allow_blank=True, trim_whitespace=True)
 
     def validate_amount(self, value):
+        if value != value.to_integral_value():
+            raise serializers.ValidationError("Enter the price in whole shillings: M-Pesa does not handle cents.")
         low, high = settings.TRANSACTION_MIN_AMOUNT, settings.TRANSACTION_MAX_AMOUNT
         if not (low <= value <= high):
             raise serializers.ValidationError(f"The price must be between KES {low:,.0f} and KES {high:,.0f}.")
@@ -71,21 +74,50 @@ class EventSerializer(serializers.ModelSerializer):
             return "Buyer"
         if event.actor_id == deal.seller_id:
             return "Seller"
+        if event.actor_id == deal.agent_id:
+            return "Agent"
         return "SafeDeal staff" if event.actor and event.actor.is_staff else "Participant"
 
 
+class ActivitySerializer(EventSerializer):
+    """A timeline event shown in the History page, with the deal it belongs to."""
+
+    deal = serializers.SerializerMethodField()
+
+    class Meta(EventSerializer.Meta):
+        fields = EventSerializer.Meta.fields + ["id", "deal"]
+
+    def get_deal(self, event):
+        deal = event.transaction
+        side = deal.side_of(self.context["request"].user)
+        return {"reference": deal.reference, "title": deal.title, "amount": money(deal.amount),
+                "status": deal.status, "my_side": side.value if side else "agent"}
+
+
 class DealSerializer(serializers.ModelSerializer):
-    """A deal as one of its parties sees it."""
+    """A deal as one of its people (buyer, seller or agent) sees it. The
+    can_* flags come from the same rule functions that enforce the actions,
+    so the page never offers a button the server would refuse."""
 
     status_label = serializers.CharField(source="get_status_display")
     fee_payer_label = serializers.CharField(source="get_fee_payer_display")
     buyer = serializers.SerializerMethodField()
     seller = serializers.SerializerMethodField()
+    agent = serializers.SerializerMethodField()
     my_side = serializers.SerializerMethodField()
+    my_role = serializers.SerializerMethodField()
     fees = serializers.SerializerMethodField()
     deadline = serializers.DateTimeField(read_only=True)
-    invite_url = serializers.SerializerMethodField()
+    invite_links = serializers.SerializerMethodField()
+    shipment = serializers.SerializerMethodField()
+    payment = serializers.SerializerMethodField()
     can_cancel = serializers.SerializerMethodField()
+    can_dispatch = serializers.SerializerMethodField()
+    can_mark_delivered = serializers.SerializerMethodField()
+    can_confirm = serializers.SerializerMethodField()
+    can_refund = serializers.SerializerMethodField()
+    dispute = serializers.SerializerMethodField()
+    can_dispute = serializers.SerializerMethodField()
     timeline = serializers.SerializerMethodField()
 
     class Meta:
@@ -93,12 +125,17 @@ class DealSerializer(serializers.ModelSerializer):
         fields = [
             "reference", "title", "description", "amount", "currency", "fee_percent", "fee_payer",
             "fee_payer_label", "fees", "dispatch_days", "delivery_notes", "status", "status_label",
-            "creator_side", "buyer", "seller", "my_side", "accept_by", "accepted_at", "pay_by",
-            "deadline", "closed_at", "close_reason", "created_at", "invite_url", "can_cancel", "timeline",
+            "creator_side", "buyer", "seller", "agent", "my_side", "my_role", "accept_by", "accepted_at", "pay_by",
+            "paid_at", "dispatch_by", "confirm_by", "deadline", "closed_at", "close_reason", "created_at",
+            "invite_links", "shipment", "payment", "can_cancel", "can_dispatch", "can_mark_delivered",
+            "can_confirm", "can_refund", "dispute", "can_dispute", "timeline",
         ]
 
     def _user(self):
         return self.context["request"].user
+
+    def _detail(self):
+        return bool(self.context.get("with_timeline"))
 
     def get_buyer(self, deal):
         return person(deal.buyer)
@@ -106,24 +143,86 @@ class DealSerializer(serializers.ModelSerializer):
     def get_seller(self, deal):
         return person(deal.seller)
 
+    def get_agent(self, deal):
+        return person(deal.created_by) if deal.is_agent_deal else None
+
     def get_my_side(self, deal):
         side = deal.side_of(self._user())
         return side.value if side else None
 
+    def get_my_role(self, deal):
+        side = deal.side_of(self._user())
+        return side.value if side else "agent"
+
     def get_fees(self, deal):
         return {key: money(value) for key, value in deal.fees().items()}
 
-    def get_invite_url(self, deal):
-        # Only the creator needs the link, and only while it can be used.
+    def get_invite_links(self, deal):
+        """The links still waiting to be used, for the deal's creator only."""
         if self._user().pk != deal.created_by_id or deal.status != "pending_acceptance":
+            return []
+        links = []
+        if not deal.buyer_id:
+            links.append({"side": "buyer", "url": f"{settings.SITE_URL}/deal/{deal.invite_token}"})
+        if not deal.seller_id:
+            token = deal.seller_invite_token if deal.is_agent_deal else deal.invite_token
+            links.append({"side": "seller", "url": f"{settings.SITE_URL}/deal/{token}"})
+        return links
+
+    def get_shipment(self, deal):
+        shipment = getattr(deal, "shipment", None)  # reverse one-to-one: missing = not dispatched
+        if shipment is None:
             return None
-        return f"{settings.SITE_URL}/deal/{deal.invite_token}"
+        return {
+            "method": shipment.method, "method_label": shipment.get_method_display(),
+            "courier": shipment.courier, "tracking_number": shipment.tracking_number, "note": shipment.note,
+            "dispatched_at": shipment.dispatched_at, "delivered_at": shipment.delivered_at,
+        }
+
+    def get_payment(self, deal):
+        """Money in and out of escrow for this deal. The buyer sees their
+        payment attempts; everyone sees what was secured and paid out."""
+        if not self._detail():
+            return None
+        user = self._user()
+        is_buyer = deal.side_of(user) == Side.BUYER
+        attempts = deal.payments.all() if is_buyer else deal.payments.filter(status="success")
+        pending = payments.pending_payment(deal) if is_buyer else None
+        return {
+            "mode": payments.payment_mode(),
+            "can_pay": payments.check_can_pay(user, deal) is None,
+            "pending": PaymentSerializer(pending).data if pending else None,
+            "attempts": PaymentSerializer(attempts, many=True).data,
+            # Each person sees the money paid out to them.
+            "payouts": PayoutSerializer(deal.payouts.filter(recipient=user), many=True).data,
+        }
 
     def get_can_cancel(self, deal):
         return services.check_can_cancel(self._user(), deal) is None
 
+    def get_can_dispatch(self, deal):
+        return deal.status == "awaiting_dispatch" and deal.side_of(self._user()) == Side.SELLER
+
+    def get_can_mark_delivered(self, deal):
+        return deal.status == "shipped" and deal.side_of(self._user()) is not None
+
+    def get_can_confirm(self, deal):
+        return deal.status in ("shipped", "awaiting_confirmation") and deal.side_of(self._user()) == Side.BUYER
+
+    def get_can_refund(self, deal):
+        return deal.status == "awaiting_dispatch" and deal.side_of(self._user()) == Side.SELLER
+
+    def get_dispute(self, deal):
+        dispute = getattr(deal, "dispute", None)  # reverse one-to-one: missing = no dispute
+        return {"reference": dispute.reference, "status": dispute.status} if dispute else None
+
+    def get_can_dispute(self, deal):
+        from apps.disputes.services import check_can_open  # disputes imports this app
+
+        return check_can_open(self._user(), deal) is None
+
     def get_timeline(self, deal):
-        if not self.context.get("with_timeline"):
+        if not self._detail():
             return None
         return EventSerializer(deal.events.select_related("actor", "transaction"), many=True).data
 
@@ -135,6 +234,7 @@ class InvitationSerializer(serializers.ModelSerializer):
     fee_payer_label = serializers.CharField(source="get_fee_payer_display")
     invited_side = serializers.SerializerMethodField()
     created_by = serializers.SerializerMethodField()
+    other_party = serializers.SerializerMethodField()
     can_respond = serializers.SerializerMethodField()
     blocked_reason = serializers.SerializerMethodField()
     status_label = serializers.CharField(source="get_status_display")
@@ -144,23 +244,34 @@ class InvitationSerializer(serializers.ModelSerializer):
         fields = [
             "reference", "title", "description", "amount", "currency", "fee_percent", "fee_payer",
             "fee_payer_label", "fees", "dispatch_days", "delivery_notes", "status", "status_label",
-            "creator_side", "invited_side", "created_by", "accept_by", "can_respond", "blocked_reason",
+            "creator_side", "invited_side", "created_by", "other_party", "accept_by", "can_respond",
+            "blocked_reason",
         ]
 
     def _user(self):
         return self.context["request"].user
 
+    def _side(self, deal):
+        return deal.side_for_token(self.context["token"])
+
     def get_fees(self, deal):
         return {key: money(value) for key, value in deal.fees().items()}
 
     def get_invited_side(self, deal):
-        return deal.invited_side.value
+        return self._side(deal).value
 
     def get_created_by(self, deal):
         return person(deal.created_by)
 
+    def get_other_party(self, deal):
+        """For an agent's deal: the other person, if they already accepted."""
+        if not deal.is_agent_deal:
+            return None
+        other = deal.seller if self._side(deal) == Side.BUYER else deal.buyer
+        return person(other)
+
     def get_blocked_reason(self, deal):
-        return services.check_can_respond(self._user(), deal)
+        return services.check_can_respond(self._user(), deal, self._side(deal))
 
     def get_can_respond(self, deal):
         return self.get_blocked_reason(deal) is None

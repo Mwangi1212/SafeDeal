@@ -36,3 +36,17 @@ export const requestPasswordReset = (email) =>
 
 export const confirmPasswordReset = (uid, token, newPassword) =>
   api.post('/auth/password/reset/confirm/', { uid, token, new_password: newPassword }).then((r) => r.data)
+
+/*
+ * Continue with Google (apps/accounts/google.py). No emailed code: Google has
+ * already checked the person.
+ *   googleSignIn() → { user } when signed in, or { needs_signup, profile } for
+ *   someone new, who then picks a role and phone via completeGoogleSignup().
+ */
+export const fetchGoogleConfig = () => api.get('/auth/google/config/').then((r) => r.data)
+
+export const googleSignIn = (credential) => api.post('/auth/google/', { credential }).then((r) => r.data)
+
+export const fetchGoogleSignup = () => api.get('/auth/google/signup/').then((r) => r.data.profile)
+
+export const completeGoogleSignup = (data) => api.post('/auth/google/signup/', data).then((r) => r.data.user)

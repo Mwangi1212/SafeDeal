@@ -3,8 +3,10 @@
 **Your Money Is Safe Until Your Deal Is Done.**
 
 SafeDeal is a web-based escrow and transaction-tracking platform that protects
-buyers and sellers in online deals. Payments in this version are **simulated**;
-no real money is held.
+buyers and sellers in online deals. Buyers pay with M-Pesa (Safaricom's
+Daraja API); the money is held until the buyer confirms delivery, then paid
+out to the seller by M-Pesa. Until real M-Pesa credentials are set, the app
+runs in **test mode** and no real money moves (see "M-Pesa payments").
 
 ## Architecture: a monolith
 
@@ -223,35 +225,127 @@ The provider's dashboard shows when each record is verified.
 - Email addresses are personal data: the provider processes them on
   SafeDeal's behalf, so check its data-processing terms.
 
+## Sign in with Google (optional, currently off)
+
+SafeDeal is not using "Continue with Google" at the moment: with no
+`GOOGLE_CLIENT_ID` set, the button is hidden and everyone signs in with
+email, password and emailed code. The code is kept so it can be switched on
+later by following these steps.
+
+1. In Google Cloud (the same project as the Gmail API is fine) open
+   **APIs & Services → OAuth consent screen** and fill it in, then
+   **Credentials → Create credentials → OAuth client ID → Web application**.
+2. Under **Authorised JavaScript origins** add every address you open the
+   site from: `http://localhost:5173`, `http://localhost`, `http://localhost:8000`
+   and your live URL (e.g. `https://safedeal.onrender.com`). No redirect URI is
+   needed: the button uses a pop-up. Changes can take a few minutes to apply.
+3. Put the **whole** client ID in `.env` (and in Render's environment):
+   `GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com`. It is public,
+   not a secret. Restart Django.
+
+If the button doesn't work, open the browser console (F12) on the login page:
+
+- *"The given origin is not allowed for the given client ID"* → step 2: the
+  address in the browser's address bar is missing from the origins list.
+- No button at all → the ID is missing or incomplete. A client ID always
+  starts with a number and a dash; one copied without that part is refused
+  by Google, so SafeDeal hides the button and logs an error.
+
+How it behaves (apps/accounts/google.py):
+
+- The server checks Google's signed token itself (signature, our client ID,
+  expiry, Google-verified email); the browser is never trusted on its own.
+- Signing in with Google **skips the emailed code**: Google has already checked
+  the person. Staff accounts can't use Google (a staff session also opens the
+  admin), so they keep password + code.
+- An existing account with the same email is linked to Google automatically.
+- Someone new picks their role and adds a phone number on `/register/google`;
+  their account has no password and they always sign in with Google.
+
 ## Transactions (deals)
 
-A deal is between one buyer and one seller. Either side creates it at
-**New transaction** and sends the other side the private invitation link
-(`/deal/<token>`).
+A deal is between one buyer and one seller. The buyer, the seller, or an
+**agent** (a broker arranging the deal for both of them) creates it at
+**New transaction** and shares a private invitation link (`/deal/<token>`).
+An agent gets two links: one for the buyer and one for the seller.
 
 | Step | Who | Rule |
 |------|-----|------|
-| Create | Buyer or seller (agents: later) | Price KES 100–1,000,000; dispatch time 1–14 days; creator picks who pays the fee |
-| Accept / decline | The other side, via the link | Opposite role, within 72 h; the link works once |
-| Pay | Buyer | Within 48 h of acceptance. Payment (M-Pesa) arrives in the next phase |
-| Cancel | Creator before acceptance; either side while awaiting payment | After payment, disputes replace cancelling |
+| Create | Buyer, seller or agent | Price KES 100–1,000,000 in whole shillings; dispatch time 1–14 days; creator picks who pays the fee |
+| Accept / decline | The other side (or both, for an agent's deal) | Matching account role, within 72 h; each link works once |
+| Pay | Buyer, by M-Pesa | Within 48 h of acceptance; the money is held by SafeDeal |
+| Dispatch | Seller | Within the agreed days; records courier, tracking number or handover. Missed → buyer refunded automatically |
+| Delivered | Seller or buyer | Starts the buyer's 48 h inspection time |
+| Confirm | Buyer | Releases the money to the seller. No answer within 48 h → released automatically |
+| Dispute | Buyer or seller | Any time after payment and before completion; freezes the money until staff decide |
+| Cancel | Creator before acceptance; anyone on the deal before payment | After payment, disputes replace cancelling |
 
 Terms can't change after acceptance. Every step is written to the deal's
-timeline, which can't be edited, and both sides see it. Staff can view
-deals read-only in `/admin`.
+timeline, which can't be edited, and everyone on the deal sees it. The
+rules live in `apps/transactions/services.py`; the page only shows the
+buttons the server allows.
 
 Fee and limits are settings (`TRANSACTION_*` in `config/settings.py`,
 overridable by environment variables). Each deal keeps the fee percentage
-it was created with. In development mode no money moves and no fee is
-charged.
+it was created with. Fees are rounded to whole shillings because M-Pesa
+has no cents.
 
-**Deadlines** close a deal automatically the next time anyone opens it.
-To also close deals nobody opens, run the sweep (on Render: a Cron Job,
-for example hourly):
+**Deadlines** are applied the next time anyone opens the deal. To also
+apply them to deals nobody opens, run this regularly (for example every 15
+minutes from a cron job or a Render Cron Job):
 
 ```bash
-python manage.py expire_transactions
+python manage.py process_deadlines
 ```
+
+## M-Pesa payments
+
+Code: `apps/payments/` (`mpesa.py` talks to Safaricom, `services.py` holds
+the rules). The escrow ledger is two tables: **Payments** (buyer → SafeDeal)
+and **Payouts** (SafeDeal → seller, or back to the buyer), both visible in
+the admin.
+
+1. **Paying in (STK Push).** The buyer clicks *Pay* on the deal page; the
+   server asks Safaricom to show an M-Pesa PIN prompt on the buyer's phone.
+   Safaricom then calls `/api/payments/mpesa/<secret>/stk/` with the result.
+   The page also checks every few seconds, and after 10 seconds the server
+   asks Safaricom directly (STK Push Query), so payments still complete on
+   a laptop that Safaricom can't call back.
+2. **Paying out (B2C).** When a deal completes, the seller is sent the price
+   minus their share of the fee; on a refund the buyer gets back everything
+   they paid. The request goes to Safaricom only after the database change
+   is saved. Failed payouts can be sent again from the admin (*Payouts →
+   action "Send the selected failed payouts again"*).
+
+**Three modes**, chosen automatically from the settings:
+
+| Mode | When | What happens |
+|------|------|--------------|
+| Test mode (simulated) | No `MPESA_CONSUMER_KEY` | Nothing is sent to Safaricom. The deal page shows *Enter PIN and pay* / *Cancel the prompt* buttons in place of the phone prompt; payouts complete at once with `SIM…` receipts |
+| M-Pesa, manual payouts | STK keys set, no B2C keys | Real STK Push; payouts wait in the admin for staff to send by hand and enter the M-Pesa receipt |
+| M-Pesa, full | STK and B2C keys set | Real STK Push and B2C payouts |
+
+**Setting up the Daraja sandbox (free):**
+
+1. Create an account at developer.safaricom.co.ke → *My Apps* → create an
+   app with *Lipa Na M-Pesa Sandbox* and *M-Pesa Sandbox* (B2C) ticked.
+2. Copy its **Consumer Key** and **Consumer Secret** into `MPESA_CONSUMER_KEY`
+   and `MPESA_CONSUMER_SECRET`.
+3. From the portal's test credentials, set `MPESA_SHORTCODE=174379` and
+   `MPESA_PASSKEY` (the Lipa Na M-Pesa Online passkey shown there).
+4. For payouts, also set `MPESA_B2C_SHORTCODE`, `MPESA_B2C_INITIATOR` and
+   `MPESA_B2C_SECURITY_CREDENTIAL` (the portal generates the credential from
+   the initiator password).
+5. Safaricom must reach the callback URLs over public HTTPS, so on a laptop
+   set `MPESA_CALLBACK_BASE_URL` to a tunnel address (e.g. ngrok); without
+   one, payments in still complete through the status check, but B2C results
+   won't arrive. On Render the site's own address is used.
+
+`MPESA_CALLBACK_SECRET` (defaults to a value derived from `DJANGO_SECRET_KEY`)
+is part of the callback path, so only Safaricom, who is given the URL, can
+reach those endpoints. For live payments set `MPESA_ENV=production` with
+your own paybill/till and credentials from Safaricom. **Before handling
+real money, get legal advice on holding funds for others in Kenya.**
 
 ## Deployment (Render)
 
@@ -283,7 +377,8 @@ closest Render region to Kenya), and connects them.
    "Email via Gmail API"). Set them all together: the app refuses to start
    with the Gmail backend but missing credentials.
 
-`DJANGO_SECRET_KEY` is generated by Render.
+`DJANGO_SECRET_KEY` is generated by Render. To take real (sandbox) M-Pesa
+payments on Render, add the `MPESA_*` variables from `.env.production.example`.
 
 **Free plan limits. Read these before relying on it:**
 

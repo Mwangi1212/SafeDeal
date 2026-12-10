@@ -22,3 +22,20 @@ export const acceptInvitation = (token) => api.post(`/transactions/invite/${toke
 export const declineInvitation = (token, reason) =>
   api.post(`/transactions/invite/${token}/decline/`, { reason }).then((r) => r.data)
 export const fetchSummary = () => api.get('/transactions/summary/').then((r) => r.data)
+
+/** History: timeline events across all my deals, newest first. A DRF page. */
+export const fetchActivity = (page = 1) => api.get('/transactions/activity/', { params: { page } }).then((r) => r.data)
+
+/** Seller: the item is on its way. { method, courier, tracking_number, note } */
+export const markDispatched = (reference, shipment) =>
+  api.post(`/transactions/${reference}/dispatch/`, shipment).then((r) => r.data)
+
+/** Buyer or seller: the item arrived (starts the buyer's inspection time). */
+export const markDelivered = (reference) => api.post(`/transactions/${reference}/delivered/`).then((r) => r.data)
+
+/** Buyer: everything is as agreed, release the payment to the seller. */
+export const confirmReceipt = (reference) => api.post(`/transactions/${reference}/confirm/`).then((r) => r.data)
+
+/** Seller: can't deliver after all, refund the buyer. */
+export const refundBuyer = (reference, reason) =>
+  api.post(`/transactions/${reference}/refund/`, { reason }).then((r) => r.data)

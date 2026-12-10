@@ -1,6 +1,8 @@
 .sd-auth {
   display: grid;
-  grid-template-columns: minmax(360px, 5fr) 7fr;
+  /* A slim brand column (about a third of the screen, never wider than
+   * 420px) so the form gets most of the room. */
+  grid-template-columns: clamp(320px, 32vw, 420px) 1fr;
   min-height: 100vh;
 }
 
@@ -8,9 +10,18 @@
 .sd-auth-brand {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 2rem;
-  padding: 2.5rem 3rem;
+  /* Logo, headline and points sit together near the top; only the small
+   * development note is pushed to the bottom (margin-top: auto below). */
+  justify-content: flex-start;
+  gap: clamp(2.5rem, 9vh, 5rem);
+  padding: 2.25rem 2.25rem;
+  /* Pinned at screen height: on the long sign-up form the panel no longer
+   * stretches down the whole page leaving empty space; it stays in view. */
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
   /* A soft cocoa glow behind the bottom corner adds depth without a loud gradient.
    * At 35% the muted note text over it still measures 4.8:1. */
   background:
@@ -18,8 +29,8 @@
     var(--sd-espresso);
   color: var(--sd-on-dark-muted);
 }
-.sd-auth-brand h2 { color: var(--sd-white); font-size: clamp(1.6rem, 2.4vw, 2.1rem); max-width: 420px; margin-bottom: 2rem; }
-.sd-auth-brand ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+.sd-auth-brand h2 { color: var(--sd-white); font-size: clamp(1.4rem, 1.9vw, 1.75rem); margin-bottom: 1.5rem; }
+.sd-auth-brand ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.85rem; font-size: 0.95rem; }
 .sd-auth-brand li { display: flex; align-items: center; gap: 0.85rem; }
 .sd-auth-brand li i {
   display: inline-grid;
@@ -32,7 +43,7 @@
   color: var(--sd-orange-light);
   font-size: 1.1rem;
 }
-.sd-auth-brand-note { font-size: 0.85rem; margin: 0; display: flex; gap: 0.4rem; }
+.sd-auth-brand-note { font-size: 0.85rem; margin: auto 0 0; display: flex; gap: 0.4rem; }
 
 /* ---- Form side ------------------------------------------------------- */
 .sd-auth-main {
@@ -43,7 +54,7 @@
   background: var(--sd-ivory);
 }
 .sd-auth-main:focus { outline: none; }
-.sd-auth-panel { width: 100%; max-width: 460px; }
+.sd-auth-panel { width: 100%; max-width: 480px; }
 .sd-auth-mobile-logo { display: none; margin-bottom: 2rem; }
 .sd-auth-title { font-size: 1.9rem; font-weight: 800; margin-bottom: 0.4rem; }
 .sd-auth-subtitle { color: var(--sd-text-muted); margin-bottom: 1.75rem; }

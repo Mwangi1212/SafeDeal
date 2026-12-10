@@ -1,15 +1,27 @@
 """Deals between a buyer and a seller.
 
-A deal is created by one side (buyer or seller) and shared with the other
-side through a private invitation link. The other side accepts or declines.
-After acceptance the terms are fixed: a change means cancelling and creating
-a new deal.
+A deal is created by the buyer, the seller, or an agent (a broker who
+arranges the deal for both of them). It is shared through private
+invitation links: one link for the other side, or, for an agent's deal, one
+link for the buyer and one for the seller. Once everyone has accepted, the
+terms are fixed: a change means cancelling and creating a new deal.
+
+The life of a deal:
+
+  pending_acceptance -> awaiting_payment     everyone accepted
+  awaiting_payment   -> payment_secured      buyer paid by M-Pesa into escrow
+  payment_secured    -> awaiting_dispatch    (immediately; dispatch clock starts)
+  awaiting_dispatch  -> shipped              seller recorded the dispatch
+  shipped            -> delivered            seller or buyer recorded delivery
+  delivered          -> awaiting_confirmation  (immediately; inspection clock starts)
+  awaiting_confirmation -> completed         buyer confirmed, or inspection time ran out;
+                                             the money is paid out to the seller
+  any paid stage     -> disputed             buyer or seller opened a dispute
+  awaiting_dispatch  -> refund_pending       seller missed the dispatch deadline or
+                                             chose to refund; -> refunded once paid back
 
 Only services.py changes a deal's status, and every change writes a
 TransactionEvent (who, when, from -> to, why). The frontend only displays.
-
-Phase 2 stops at "awaiting_payment"; the later statuses are listed now so
-the status rules and the frontend share one vocabulary from the start.
 """
 import secrets
 from decimal import ROUND_HALF_UP, Decimal
@@ -21,7 +33,8 @@ from django.utils import timezone
 
 # Unambiguous characters for references people read aloud (no 0/O, 1/I/L).
 REFERENCE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-CENTS = Decimal("0.01")
+# M-Pesa moves whole shillings only, so prices and fees are whole shillings.
+SHILLING = Decimal("1")
 
 
 def new_reference():
@@ -72,6 +85,13 @@ class Side(models.TextChoices):
     SELLER = "seller", "Seller"
 
 
+class CreatorRole(models.TextChoices):
+    """Who set the deal up. An agent arranges a deal between two other people."""
+    BUYER = "buyer", "Buyer"
+    SELLER = "seller", "Seller"
+    AGENT = "agent", "Agent"
+
+
 class FeePayer(models.TextChoices):
     BUYER = "buyer", "Buyer pays"
     SELLER = "seller", "Seller pays"
@@ -79,16 +99,16 @@ class FeePayer(models.TextChoices):
 
 
 def fee_breakdown(amount, fee_percent, fee_payer):
-    """Fee and who pays what, in KES rounded to cents. Used for the live
-    quote on the create form and stored on the deal at creation."""
+    """Fee and who pays what, in whole KES (rounded half up). Used for the
+    live quote on the create form and stored on the deal at creation."""
     amount = Decimal(amount)
-    fee = (amount * Decimal(fee_percent) / 100).quantize(CENTS, ROUND_HALF_UP)
+    fee = (amount * Decimal(fee_percent) / 100).quantize(SHILLING, ROUND_HALF_UP)
     if fee_payer == FeePayer.BUYER:
-        buyer_fee, seller_fee = fee, Decimal("0.00")
+        buyer_fee, seller_fee = fee, Decimal("0")
     elif fee_payer == FeePayer.SELLER:
-        buyer_fee, seller_fee = Decimal("0.00"), fee
+        buyer_fee, seller_fee = Decimal("0"), fee
     else:
-        buyer_fee = (fee / 2).quantize(CENTS, ROUND_HALF_UP)
+        buyer_fee = (fee / 2).quantize(SHILLING, ROUND_HALF_UP)
         seller_fee = fee - buyer_fee
     return {
         "fee": fee,
@@ -119,7 +139,7 @@ class Transaction(models.Model):
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="transactions_created",
     )
-    creator_side = models.CharField(max_length=6, choices=Side.choices)
+    creator_side = models.CharField(max_length=6, choices=CreatorRole.choices)
     # The side the creator is not on stays empty until someone accepts.
     buyer = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
@@ -136,10 +156,15 @@ class Transaction(models.Model):
         db_index=True,
     )
     # Private link token. Whoever has it (and is eligible) may accept or decline.
+    # For an agent's deal this is the buyer's link, and the seller gets their own.
     invite_token = models.CharField(max_length=64, unique=True, default=new_invite_token, editable=False)
+    seller_invite_token = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
     accept_by = models.DateTimeField()           # invitation expires after this
     accepted_at = models.DateTimeField(null=True, blank=True)
     pay_by = models.DateTimeField(null=True, blank=True)  # set on acceptance
+    paid_at = models.DateTimeField(null=True, blank=True)
+    dispatch_by = models.DateTimeField(null=True, blank=True)  # set when the payment is secured
+    confirm_by = models.DateTimeField(null=True, blank=True)   # end of the buyer's inspection time
     closed_at = models.DateTimeField(null=True, blank=True)
     close_reason = models.CharField(max_length=300, blank=True)
 
@@ -160,8 +185,30 @@ class Transaction(models.Model):
         return f"{self.reference} · {self.title}"
 
     @property
+    def is_agent_deal(self):
+        return self.creator_side == CreatorRole.AGENT
+
+    @property
+    def agent_id(self):
+        return self.created_by_id if self.is_agent_deal else None
+
+    @property
     def invited_side(self):
-        return Side.SELLER if self.creator_side == Side.BUYER else Side.BUYER
+        """The side the (single) invitation link is for. Agent deals have two
+        links: use side_for_token() for those."""
+        return Side.SELLER if self.creator_side == CreatorRole.BUYER else Side.BUYER
+
+    def side_for_token(self, token):
+        """Which side an invitation link invites, or None if it isn't one of
+        this deal's links."""
+        if self.is_agent_deal and self.seller_invite_token and token == self.seller_invite_token:
+            return Side.SELLER
+        if token == self.invite_token:
+            return self.invited_side
+        return None
+
+    def missing_sides(self):
+        return [side for side, user_id in ((Side.BUYER, self.buyer_id), (Side.SELLER, self.seller_id)) if not user_id]
 
     @property
     def is_open(self):
@@ -190,6 +237,10 @@ class Transaction(models.Model):
             return self.accept_by
         if self.status == TransactionStatus.AWAITING_PAYMENT:
             return self.pay_by
+        if self.status == TransactionStatus.AWAITING_DISPATCH:
+            return self.dispatch_by
+        if self.status == TransactionStatus.AWAITING_CONFIRMATION:
+            return self.confirm_by
         return None
 
     def is_overdue(self, now=None):
@@ -208,6 +259,14 @@ class TransactionEvent(models.Model):
         CANCELLED = "cancelled", "Deal cancelled"
         EXPIRED = "expired", "Deadline passed"
         STATUS_CHANGED = "status_changed", "Status changed"
+        PAYMENT_SECURED = "payment_secured", "Payment secured in escrow"
+        DISPATCHED = "dispatched", "Item dispatched"
+        DELIVERED = "delivered", "Item delivered"
+        RELEASED = "released", "Payment released to seller"
+        REFUND_STARTED = "refund_started", "Refund started"
+        PAYOUT_SENT = "payout_sent", "Money sent by M-Pesa"
+        DISPUTE_OPENED = "dispute_opened", "Dispute opened"
+        DISPUTE_RESOLVED = "dispute_resolved", "Dispute resolved"
 
     transaction = models.ForeignKey(Transaction, on_delete=models.CASCADE, related_name="events")
     action = models.CharField(max_length=20, choices=Action.choices)

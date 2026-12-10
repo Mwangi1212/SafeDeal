@@ -84,6 +84,11 @@ export default function UserMenu({ user, onLogout }) {
               <i className="bi bi-person-circle" aria-hidden="true" />Profile
             </Link>
           </li>
+          <li>
+            <Link to="/transactions" className="sd-user-menu__item">
+              <i className="bi bi-arrow-left-right" aria-hidden="true" />My transactions
+            </Link>
+          </li>
           <li className="sd-user-menu__divider" role="separator" />
           <li>
             <button type="button" className="sd-user-menu__item sd-user-menu__logout" onClick={handleLogout} disabled={busy}>

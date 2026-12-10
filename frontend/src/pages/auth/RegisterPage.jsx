@@ -2,6 +2,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 
 import FormAlert from '../../components/forms/FormAlert.jsx'
 import FormField, { PasswordField } from '../../components/forms/FormField.jsx'
+import GoogleSignIn from '../../components/forms/GoogleSignIn.jsx'
 import PasswordRules from '../../components/forms/PasswordRules.jsx'
 import PasswordStrength from '../../components/forms/PasswordStrength.jsx'
 import RolePicker from '../../components/forms/RolePicker.jsx'
@@ -13,6 +14,7 @@ import { useAuth } from '../../context/AuthContext.jsx'
 import useForm from '../../hooks/useForm.js'
 import usePageTitle from '../../hooks/usePageTitle.js'
 import { phoneError } from '../../utils/phone.js'
+import { safeRedirect } from './redirects.js'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -81,6 +83,7 @@ export default function RegisterPage() {
       footer={<>Already have an account? <Link to="/login" state={{ from: location.state?.from }}>Log in</Link></>}
     >
       <StepIndicator steps={SIGNUP_STEPS} current={0} />
+      <GoogleSignIn from={safeRedirect(location.state?.from)} role={values.role} text="signup_with" />
       <FormAlert>{form.formError}</FormAlert>
 
       <form onSubmit={onSubmit} noValidate>
