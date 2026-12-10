@@ -209,6 +209,14 @@ MPESA_TRANSACTION_TYPE = env_clean("MPESA_TRANSACTION_TYPE", "CustomerPayBillOnl
 MPESA_B2C_SHORTCODE = env_clean("MPESA_B2C_SHORTCODE")
 MPESA_B2C_INITIATOR = env_clean("MPESA_B2C_INITIATOR")
 MPESA_B2C_SECURITY_CREDENTIAL = env_clean("MPESA_B2C_SECURITY_CREDENTIAL")
+# Reversals send a payment back to the number it came from. The initiator is
+# an API user of the paybill/till that received it (MPESA_SHORTCODE) with the
+# "Org Reversals Initiator" role. Default: the B2C values (on the sandbox the
+# same "testapi" user does both). Without them, staff reverse on the M-Pesa
+# portal and record the receipt in the admin.
+MPESA_REVERSAL_INITIATOR = env_clean("MPESA_REVERSAL_INITIATOR") or MPESA_B2C_INITIATOR
+MPESA_REVERSAL_SECURITY_CREDENTIAL = (env_clean("MPESA_REVERSAL_SECURITY_CREDENTIAL")
+                                      or MPESA_B2C_SECURITY_CREDENTIAL)
 # Safaricom calls these URLs with results, so they must be public HTTPS
 # addresses. Defaults to SITE_URL (set below). The secret is part of the
 # path, so only Safaricom (who we give the URL to) can reach the endpoint.

@@ -62,6 +62,9 @@ class Journal(models.Model):
         WITHDRAWAL_INITIATED = "withdrawal_initiated", "Withdrawal requested"
         WITHDRAWAL_CONFIRMED = "withdrawal_confirmed", "Withdrawal sent"
         WITHDRAWAL_FAILED = "withdrawal_failed", "Withdrawal failed, money returned"
+        REVERSAL_INITIATED = "reversal_initiated", "M-Pesa payment being reversed"
+        REVERSAL_CONFIRMED = "reversal_confirmed", "M-Pesa payment reversed"
+        REVERSAL_FAILED = "reversal_failed", "Reversal failed, money returned"
 
     kind = models.CharField(max_length=24, choices=Kind.choices, db_index=True)
     transaction = models.ForeignKey(

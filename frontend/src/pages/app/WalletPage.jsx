@@ -54,6 +54,9 @@ const KIND_LOOK = {
   withdrawal_initiated: { icon: 'send', tone: 'gold' },
   withdrawal_confirmed: { icon: 'check2-circle', tone: 'sage' },
   withdrawal_failed: { icon: 'exclamation-triangle', tone: 'clay' },
+  reversal_initiated: { icon: 'arrow-counterclockwise', tone: 'gold' },
+  reversal_confirmed: { icon: 'arrow-return-left', tone: 'sage' },
+  reversal_failed: { icon: 'exclamation-triangle', tone: 'clay' },
 }
 
 const NAIROBI = 'Africa/Nairobi'

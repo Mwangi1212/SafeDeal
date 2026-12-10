@@ -363,6 +363,82 @@ def send_payout(payout_id):
     return payout
 
 
+# --- Reversals (staff only) ------------------------------------------------------
+
+def reversal_mode():
+    if mpesa.reversal_configured():
+        return Provider.MPESA
+    return Provider.MANUAL if mpesa.stk_configured() else Provider.SIMULATED
+
+
+def check_can_reverse(payment):
+    """Why this payment can't be reversed now, or None if it can.
+
+    Only money sitting in the payer's available balance can go back: a
+    deposit they haven't spent, a refunded deal or a late payment. Money
+    protected in a live deal stays there until the deal ends, so a reversal
+    can never pull it out from under a seller."""
+    if payment.status != Payment.Status.SUCCESS:
+        return "Only a successful payment can be reversed."
+    if payment.provider not in (Provider.MPESA, Provider.SIMULATED) or not payment.mpesa_receipt:
+        return "Only an M-Pesa payment with a receipt number can be reversed."
+    if payment.reversals.exclude(status=Payout.Status.FAILED).exists():
+        return "This payment has already been reversed (or a reversal is in progress)."
+    available = wallet.balance(payment.payer, wallet.Account.AVAILABLE)
+    if available < payment.amount:
+        return (f"The payer's available balance is {wallet._money(available)}, less than the "
+                f"{wallet._money(payment.amount)} paid. Money protected in a deal can't be reversed; "
+                "refund the deal first.")
+    return None
+
+
+def reverse_payment(payment, *, staff_user, reason=""):
+    """Send an M-Pesa payment back to the number it came from, in full."""
+    with db_transaction.atomic():
+        User.objects.select_for_update().get(pk=payment.payer_id)  # one money move per payer at a time
+        payment = Payment.objects.select_for_update().get(pk=payment.pk)
+        problem = check_can_reverse(payment)
+        if problem:
+            raise PaymentError(problem)
+        payout = Payout.objects.create(
+            kind=Payout.Kind.REVERSAL, reverses=payment, transaction=payment.transaction,
+            recipient=payment.payer, phone_number=payment.phone_number, amount=payment.amount,
+            provider=reversal_mode(), reason=(reason or "").strip()[:200], handled_by=staff_user,
+        )
+        wallet.start_reversal(payout)
+        logger.info("Reversal %s of payment %s (KES %s) requested by %s.",
+                    payout.reference, payment.reference, payment.amount, staff_user)
+        if payout.provider == Provider.SIMULATED:
+            finish_payout(payout, success=True, receipt="SIM" + secrets.token_hex(4).upper(),
+                          result_desc="Reversed.", staff_user=staff_user)
+        elif payout.provider == Provider.MPESA:
+            db_transaction.on_commit(lambda: send_reversal(payout.pk))
+        else:
+            logger.warning("Reversal %s is waiting for staff to do it on the M-Pesa portal.", payout.reference)
+    payout.refresh_from_db()
+    return payout
+
+
+def send_reversal(payout_id):
+    """Ask Safaricom to reverse. If it refuses, the reversal fails and the
+    money goes back to the payer's available balance."""
+    with db_transaction.atomic():
+        payout = Payout.objects.select_for_update(of=("self",)).select_related("reverses").get(pk=payout_id)
+        if payout.status != Payout.Status.PENDING or payout.conversation_id:
+            return payout
+        try:
+            payout.conversation_id = mpesa.reversal(
+                receipt=payout.reverses.mpesa_receipt, amount=payout.amount,
+                remarks=payout.reason or "SafeDeal reversal",
+                result_url=callback_url("reversal/result"), timeout_url=callback_url("reversal/timeout"),
+            ) or "sent"
+            payout.save(update_fields=["conversation_id"])
+        except mpesa.MpesaError as error:
+            logger.error("Reversal %s could not be sent: %s", payout.reference, error)
+            return finish_payout(payout, success=False, result_desc=str(error))
+    return payout
+
+
 @db_transaction.atomic
 def finish_payout(payout, *, success, receipt="", result_code=None, result_desc="", staff_user=None):
     """Record the result of a withdrawal (from M-Pesa, or staff for a manual
@@ -374,11 +450,13 @@ def finish_payout(payout, *, success, receipt="", result_code=None, result_desc=
     payout.mpesa_receipt = receipt or ""
     payout.result_code = result_code
     payout.result_desc = (result_desc or "")[:255]
-    payout.handled_by = staff_user
+    payout.handled_by = staff_user or payout.handled_by
     payout.completed_at = timezone.now()
     payout.save()
     if payout.kind == Payout.Kind.WITHDRAWAL:
         wallet.finish_withdrawal(payout, success)
+    elif payout.kind == Payout.Kind.REVERSAL:
+        wallet.finish_reversal(payout, success)
     else:
         logger.warning("Payout %s (%s) finished outside the wallet flow.", payout.reference, payout.kind)
     return payout

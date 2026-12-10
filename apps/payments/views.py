@@ -6,10 +6,15 @@ For signed-in buyers:
   GET  /api/payments/<id>/                      a payment's status (asks M-Pesa when needed)
   POST /api/payments/<id>/simulate/             test mode only: {approve: true|false}
 
+For staff only:
+  POST /api/payments/<id>/reverse/              send an M-Pesa payment back {reason}
+
 For Safaricom (no sign-in; the secret in the path is the check):
   POST /api/payments/callbacks/<secret>/stk/          STK Push result
   POST /api/payments/callbacks/<secret>/b2c/result/   payout result
   POST /api/payments/callbacks/<secret>/b2c/timeout/  payout timed out in Safaricom's queue
+  POST /api/payments/callbacks/<secret>/reversal/result/   reversal result
+  POST /api/payments/callbacks/<secret>/reversal/timeout/  reversal timed out in Safaricom's queue
 
 Callbacks always answer "accepted" once the secret matches: Safaricom
 retries otherwise, and a payment we don't recognise is logged, not an error
@@ -25,7 +30,7 @@ from django.utils.crypto import constant_time_compare
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import serializers, status
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -33,7 +38,7 @@ from apps.transactions.views import deal_response, my_deals
 
 from . import mpesa, services
 from .models import Payment, Payout
-from .serializers import PaymentSerializer
+from .serializers import PaymentSerializer, PayoutSerializer
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +93,19 @@ class SimulatePaymentView(APIView):
 
             return Response({"payment": PaymentSerializer(payment).data, "wallet": summary_data(request.user)})
         return deal_response(request, payment.transaction)
+
+
+class ReversePaymentView(APIView):
+    permission_classes = [IsAdminUser]
+
+    def post(self, request, pk):
+        payment = get_object_or_404(Payment, reference=pk)
+        try:
+            payout = services.reverse_payment(payment, staff_user=request.user,
+                                              reason=str(request.data.get("reason", "")))
+        except services.PaymentError as error:
+            return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(PayoutSerializer(payout).data, status=status.HTTP_201_CREATED)
 
 
 # --- Safaricom callbacks ----------------------------------------------------------
@@ -154,3 +172,29 @@ def _is_uuid(value):
         return True
     except ValueError:
         return False
+
+
+def _reversal_for(result):
+    """Safaricom identifies a reversal by the ConversationID it gave us."""
+    ids = [i for i in (result.get("ConversationID"), result.get("OriginatorConversationID")) if i]
+    return Payout.objects.filter(kind=Payout.Kind.REVERSAL, conversation_id__in=ids).first() if ids else None
+
+
+class ReversalResultView(MpesaCallbackView):
+    def handle(self, body):
+        parsed = mpesa.parse_b2c_result(body)  # same shape as a B2C result
+        payout = _reversal_for(body["Result"])
+        if payout is None:
+            logger.warning("Reversal result for an unknown conversation %s.", parsed["conversation_id"])
+            return
+        services.finish_payout(
+            payout, success=parsed["result_code"] == 0, receipt=parsed["receipt"],
+            result_code=parsed["result_code"], result_desc=parsed["result_desc"],
+        )
+
+
+class ReversalTimeoutView(MpesaCallbackView):
+    def handle(self, body):
+        payout = _reversal_for(body.get("Result") or {})
+        if payout:
+            services.finish_payout(payout, success=False, result_desc="M-Pesa timed out before reversing.")

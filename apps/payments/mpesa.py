@@ -109,6 +109,12 @@ def stk_configured():
                 and settings.MPESA_SHORTCODE and settings.MPESA_PASSKEY)
 
 
+def reversal_configured():
+    return stk_configured() and bool(
+        settings.MPESA_REVERSAL_INITIATOR and settings.MPESA_REVERSAL_SECURITY_CREDENTIAL
+    )
+
+
 def b2c_configured():
     return stk_configured() and bool(
         settings.MPESA_B2C_SHORTCODE and settings.MPESA_B2C_INITIATOR and settings.MPESA_B2C_SECURITY_CREDENTIAL
@@ -247,6 +253,31 @@ def b2c_payment(*, originator_id, phone, amount, remarks, occasion, result_url, 
     if str(data.get("ResponseCode")) != "0":
         logger.warning("M-Pesa B2C refused: %s", data)
         raise MpesaError(data.get("errorMessage") or data.get("ResponseDescription") or "M-Pesa refused the payout.")
+    return data.get("ConversationID", "")
+
+
+def reversal(*, receipt, amount, remarks, result_url, timeout_url):
+    """Send the M-Pesa payment with this receipt number back to the phone it
+    came from. Reversals are all or nothing: `amount` is the full amount
+    paid. Returns Safaricom's ConversationID; the result arrives later at
+    `result_url`, in the same form as a B2C result."""
+    data = _post("/mpesa/reversal/v1/request", {
+        "Initiator": settings.MPESA_REVERSAL_INITIATOR,
+        "SecurityCredential": settings.MPESA_REVERSAL_SECURITY_CREDENTIAL,
+        "CommandID": "TransactionReversal",
+        "TransactionID": receipt,
+        "Amount": int(amount),
+        "ReceiverParty": settings.MPESA_SHORTCODE,
+        "RecieverIdentifierType": "11",  # sic: Daraja's own spelling
+        "ResultURL": result_url,
+        "QueueTimeOutURL": timeout_url,
+        "Remarks": remarks[:100],
+        "Occasion": "Reversal",
+    })
+    if str(data.get("ResponseCode")) != "0":
+        logger.warning("M-Pesa reversal refused: %s", data)
+        raise MpesaError(data.get("errorMessage") or data.get("ResponseDescription")
+                         or "M-Pesa refused the reversal.")
     return data.get("ConversationID", "")
 
 

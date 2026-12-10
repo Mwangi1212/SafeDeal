@@ -489,6 +489,31 @@ reach those endpoints. For live payments set `MPESA_ENV=production` with
 your own paybill/till and credentials from Safaricom. **Before handling
 real money, get legal advice on holding funds for others in Kenya.**
 
+### Reversals (sending a payment back)
+
+Staff can send an M-Pesa payment back to the number it came from with
+Daraja's Transaction Reversal API. Only money sitting in the payer's
+**available** balance can be reversed: a deposit they haven't spent, a
+refunded deal or a late payment. Money protected in a live deal can't be:
+refund the deal first, which puts it in the buyer's available balance.
+
+- **Admin:** *Payments* → tick the payment → type a reason → action
+  *Reverse on M-Pesa* → **Go**.
+- **API (staff session only):** `POST /api/payments/<id>/reverse/`
+  with `{"reason": "…"}`.
+
+The money is set aside (shown as "withdrawing" in the payer's wallet) until
+Safaricom answers at `…/callbacks/<secret>/reversal/result/`; on failure or
+timeout it returns to the available balance and the reversal can be tried
+again. A payment is reversed at most once, always in full.
+
+Settings: `MPESA_REVERSAL_INITIATOR` and `MPESA_REVERSAL_SECURITY_CREDENTIAL`,
+an API user of the paybill/till in `MPESA_SHORTCODE` with the *Org Reversals
+Initiator* role (defaults: the B2C values). On the sandbox, use the initiator
+name from the Daraja portal's test credentials and generate the security
+credential there from its initiator password. Without them, the reversal
+waits in *Payouts*: do it on the M-Pesa org portal, then enter the receipt.
+
 ## Look and feel
 
 The design is warm and hand-made rather than glossy: a cream background,
@@ -554,7 +579,7 @@ payments on Render, add the `MPESA_*` variables from `.env.production.example`.
 .venv/bin/python manage.py test
 ```
 
-The suite (223 tests) covers sign-in, roles, the deal rules and deadlines,
+The suite (232 tests) covers sign-in, roles, the deal rules and deadlines,
 seller invitations (only the invited email can accept, once, before
 expiry; decline; expiry), cancellation emails without duplicates, the fee,
 M-Pesa payments and withdrawals, the ledger always balancing, share links,

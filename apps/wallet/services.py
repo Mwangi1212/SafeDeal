@@ -316,6 +316,39 @@ def finish_withdrawal(payout, success):
                f"{_money(amount)} is back in your available balance. Please try again.", "/wallet")
 
 
+# --- Reversals (staff send an M-Pesa payment back) --------------------------------
+
+def start_reversal(payout):
+    """Set the money aside while M-Pesa reverses the payment. The caller
+    holds the payer's row lock and checked their available balance."""
+    user, amount = payout.recipient, payout.amount
+    post(Kind.REVERSAL_INITIATED, [
+        (Account.AVAILABLE, user, None, -amount),
+        (Account.WITHDRAWAL_PENDING, user, None, amount),
+    ], payout=payout, payment=payout.reverses,
+        memo=f"{_money(amount)} going back to the M-Pesa number it came from. {payout.reason}".strip()[:300])
+
+
+def finish_reversal(payout, success):
+    """Record M-Pesa's (or staff's) answer for a reversal. The caller
+    (payments.finish_payout) holds the payout's lock and saved its status."""
+    user, amount = payout.recipient, payout.amount
+    if success:
+        receipt = f" M-Pesa receipt {payout.mpesa_receipt}." if payout.mpesa_receipt else ""
+        post(Kind.REVERSAL_CONFIRMED, [
+            (Account.WITHDRAWAL_PENDING, user, None, -amount),
+            (Account.MPESA, None, None, amount),
+        ], payout=payout, payment=payout.reverses, memo=f"{_money(amount)} reversed to your M-Pesa.{receipt}")
+        notify(user, NotifyKind.WALLET, f"{_money(amount)} reversed to your M-Pesa",
+               (payout.reason or receipt.strip())[:200], "/wallet")
+    else:
+        post(Kind.REVERSAL_FAILED, [
+            (Account.WITHDRAWAL_PENDING, user, None, -amount),
+            (Account.AVAILABLE, user, None, amount),
+        ], payout=payout, payment=payout.reverses,
+            memo="M-Pesa could not reverse it, so the money is back in your available balance.")
+
+
 # --- What the wallet page shows ----------------------------------------------------
 
 def summary(user):

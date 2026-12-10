@@ -86,6 +86,8 @@ class Payout(models.Model):
         # Earlier versions sent late payments back by M-Pesa; now they go to the wallet.
         RETURN = "return", "Return of a late payment"
         WITHDRAWAL = "withdrawal", "Withdrawal to M-Pesa"
+        # Staff send an M-Pesa payment back to the number it came from.
+        REVERSAL = "reversal", "Reversal of an M-Pesa payment"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Being sent"
@@ -99,6 +101,12 @@ class Payout(models.Model):
         "transactions.Transaction", on_delete=models.PROTECT, null=True, blank=True, related_name="payouts",
     )
     kind = models.CharField(max_length=10, choices=Kind.choices)
+    # For a reversal: the M-Pesa payment being sent back.
+    reverses = models.ForeignKey(
+        "payments.Payment", on_delete=models.PROTECT, null=True, blank=True, related_name="reversals",
+    )
+    # For a reversal: why staff reversed it (shown to the payer).
+    reason = models.CharField(max_length=200, blank=True)
     recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="payouts")
     phone_number = models.CharField(max_length=16, blank=True)  # E.164
     amount = models.DecimalField(max_digits=12, decimal_places=2)
@@ -125,6 +133,10 @@ class Payout(models.Model):
                 fields=["transaction"],
                 condition=models.Q(kind__in=["release", "refund"]) & ~models.Q(status="failed"),
                 name="one_settlement_per_deal",
+            ),
+            # A payment is reversed at most once (a failed attempt can be retried).
+            models.UniqueConstraint(
+                fields=["reverses"], condition=~models.Q(status="failed"), name="one_reversal_per_payment",
             ),
         ]
 

@@ -55,6 +55,12 @@ class Command(BaseCommand):
         if s.MPESA_TRANSACTION_TYPE not in ("CustomerPayBillOnline", "CustomerBuyGoodsOnline"):
             self.bad("MPESA_TRANSACTION_TYPE must be CustomerPayBillOnline or CustomerBuyGoodsOnline.")
 
+        if mpesa.reversal_configured():
+            self.ok("Reversals are sent through Daraja (initiator and security credential set)")
+        else:
+            self.stdout.write("  NOTE  No MPESA_REVERSAL_INITIATOR/SECURITY_CREDENTIAL: staff reverse payments on "
+                              "the M-Pesa portal and record the receipt in the admin.")
+
         url = callback_url("stk")
         if s.MPESA_CALLBACK_BASE_URL.startswith("https://"):
             self.ok("Callback address is public https (results arrive by callback)")
