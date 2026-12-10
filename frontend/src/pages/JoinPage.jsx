@@ -68,14 +68,14 @@ export default function JoinPage() {
           </p>
           {status === 'authenticated' ? (
             <div className="sd-join-actions">
-              <Link to="/dashboard" className="btn btn-light btn-lg">You&apos;re already on SafeDeal: go to your dashboard</Link>
+              <Link to="/dashboard" className="btn btn-primary btn-lg">You&apos;re already on SafeDeal: go to your dashboard</Link>
             </div>
           ) : (
             <div className="sd-join-actions">
-              <Link to={`/register?ref=${code}`} className="btn btn-light btn-lg sd-join-cta">
+              <Link to={`/register?ref=${code}`} className="btn btn-primary btn-lg">
                 Join SafeDeal free <i className="bi bi-arrow-right ms-1" aria-hidden="true" />
               </Link>
-              <Link to="/how-it-works" className="btn btn-on-dark btn-lg">How it works</Link>
+              <Link to="/how-it-works" className="btn btn-outline-primary btn-lg">How it works</Link>
             </div>
           )}
           <p className="sd-join-note">Free to join · Pay by M-Pesa · For buyers, sellers and agents</p>

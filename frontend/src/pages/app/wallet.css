@@ -11,21 +11,14 @@
   height: 100%;
   padding: 1.6rem 1.6rem 1.4rem;
   border-radius: var(--sd-radius-lg);
-  background: var(--sd-grad-brand);
+  background: #3A271E;
   color: var(--sd-white);
-  box-shadow: var(--sd-shadow-lg);
+  box-shadow: var(--sd-shadow);
 }
-.sd-wcard__orb { position: absolute; z-index: -1; border-radius: 50%; filter: blur(2px); }
-.sd-wcard__orb--1 {
-  width: 320px; height: 320px; right: -110px; top: -130px;
-  background: radial-gradient(circle, rgba(217, 164, 65, 0.55), transparent 68%);
-  animation: sd-orb 9s ease-in-out infinite alternate;
-}
-.sd-wcard__orb--2 {
-  width: 260px; height: 260px; left: -90px; bottom: -140px;
-  background: radial-gradient(circle, rgba(232, 149, 106, 0.45), transparent 70%);
-  animation: sd-orb 11s ease-in-out infinite alternate-reverse;
-}
+/* Two flat, painted-looking circles in the corners. */
+.sd-wcard__orb { position: absolute; z-index: -1; border-radius: 50%; }
+.sd-wcard__orb--1 { width: 230px; height: 230px; right: -80px; top: -90px; background: var(--sd-orange-strong); }
+.sd-wcard__orb--2 { width: 140px; height: 140px; right: 90px; top: -70px; background: var(--sd-gold); opacity: 0.85; }
 .sd-wcard__top { display: flex; justify-content: space-between; align-items: center; }
 .sd-wcard__brand { font-weight: 700; letter-spacing: 0.02em; display: inline-flex; gap: 0.45rem; align-items: center; }
 .sd-wcard__brand i { color: var(--sd-gold); }
@@ -110,7 +103,7 @@
 .sd-wtotal__label { margin: 0.35rem 0 0; font-size: 0.8rem; color: var(--sd-text-muted); }
 .sd-wtotal__value { margin: 0.1rem 0 0; font-size: 1.2rem; font-weight: 800; color: var(--sd-espresso); position: relative; z-index: 1; }
 .sd-wtotal__sub { margin: 0; font-size: 0.8rem; color: rgba(255, 255, 255, 0.85); }
-.sd-wtotal.is-featured { background: var(--sd-grad-sage); border: 0; color: var(--sd-white); box-shadow: 0 12px 26px rgba(74, 94, 71, 0.3); }
+.sd-wtotal.is-featured { background: var(--sd-sage); border: 0; color: var(--sd-white); }
 .sd-wtotal.is-featured .sd-wtotal__icon,
 .sd-wtotal.is-featured .sd-wtotal__label,
 .sd-wtotal.is-featured .sd-wtotal__value { color: var(--sd-white); }

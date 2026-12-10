@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom'
 
 // Order matters: Bootstrap first, then our design tokens and overrides.
 import '@fontsource-variable/inter'
+import '@fontsource-variable/fraunces'
 import 'bootstrap/dist/css/bootstrap.min.css'
 import 'bootstrap-icons/font/bootstrap-icons.css'
 import './styles/theme.css'
