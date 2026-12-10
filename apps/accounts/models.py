@@ -62,6 +62,10 @@ class User(AbstractUser):
     # Google's permanent ID for this person ("sub"), once they have used
     # "Continue with Google". Empty (NULL) for password-only accounts.
     google_sub = models.CharField(max_length=255, unique=True, null=True, blank=True, editable=False)
+    # The code in a seller's or agent's personal link (/pay/<code>), which
+    # they share so buyers can start a protected deal with them. Created the
+    # first time they open "Share my link" (apps/transactions/sharing.py).
+    share_code = models.CharField(max_length=12, unique=True, null=True, blank=True, editable=False)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["first_name", "last_name"]

@@ -159,6 +159,11 @@ class Transaction(models.Model):
     # For an agent's deal this is the buyer's link, and the seller gets their own.
     invite_token = models.CharField(max_length=64, unique=True, default=new_invite_token, editable=False)
     seller_invite_token = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
+    # A deal a buyer started from a seller's personal link is sent straight
+    # to that seller: only they can accept it, from the deal page.
+    invited_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="deal_invitations",
+    )
     accept_by = models.DateTimeField()           # invitation expires after this
     accepted_at = models.DateTimeField(null=True, blank=True)
     pay_by = models.DateTimeField(null=True, blank=True)  # set on acceptance

@@ -201,3 +201,10 @@
 .sd-share__btn:hover { background: var(--sd-ivory); border-color: var(--sd-orange-strong); color: var(--sd-espresso); }
 .sd-share__btn.is-whatsapp { background: #1F7A4D; border-color: #1F7A4D; color: var(--sd-white); }
 .sd-share__btn.is-whatsapp:hover { background: #18633E; color: var(--sd-white); }
+
+/* Personal link: the buyer's landing page (PayLinkPage) and "Share my link" */
+.sd-pay-link__card { display: flex; gap: 1.25rem; align-items: center; }
+.sd-avatar--lg { width: 64px; height: 64px; font-size: 1.3rem; flex: none; }
+.sd-pay-link__how { margin: 0; }
+.sd-link-steps { padding-left: 1.2rem; margin: 0 0 1rem; display: grid; gap: 0.5rem; color: var(--sd-text); }
+@media (max-width: 575.98px) { .sd-pay-link__card { flex-direction: column; text-align: center; } }

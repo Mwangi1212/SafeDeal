@@ -298,6 +298,23 @@ minutes from a cron job or a Render Cron Job):
 python manage.py process_deadlines
 ```
 
+### Personal links ("Share my link")
+
+Sellers and agents have one personal link, `/pay/<code>`, in the sidebar
+under **Share my link**. They post it once (WhatsApp status, Instagram bio,
+Jiji or Marketplace listings) and it works for every buyer. A buyer who
+opens it signs in or signs up, enters what they're buying and the price,
+and that starts a protected deal:
+
+- **Seller's link:** the deal goes straight to that seller, who reviews the
+  terms and accepts or declines on the deal page. Nobody is bound until the
+  seller accepts, and the buyer's money is held until delivery is confirmed.
+- **Agent's link:** the buyer is already on the deal; the agent sends the
+  seller their invitation link from the deal page.
+
+Buyers don't need a link: they can sign up and create deals themselves.
+Code: `apps/transactions/sharing.py`.
+
 ## M-Pesa payments
 
 Code: `apps/payments/` (`mpesa.py` talks to Safaricom, `services.py` holds

@@ -184,32 +184,40 @@ def _clean_amount(value):
 
 # --- Creating and joining ---------------------------------------------------
 
-@db_transaction.atomic
-def create_deal(user, *, title, description, amount, fee_payer, dispatch_days, delivery_notes=""):
-    role = _role_of(user)
+def clean_terms(*, title, description, amount, fee_payer, dispatch_days, delivery_notes=""):
+    """Check a deal's terms. Returns them ready to store, with the fee."""
     amount = _clean_amount(amount)
     if fee_payer not in FeePayer.values:
         raise DealError("Choose who pays the SafeDeal fee.")
     low, high = settings.TRANSACTION_DISPATCH_DAYS_MIN, settings.TRANSACTION_DISPATCH_DAYS_MAX
     if not (low <= int(dispatch_days) <= high):
         raise DealError(f"Dispatch time must be between {low} and {high} days.")
-
     fee_percent = settings.TRANSACTION_FEE_PERCENT
+    return {
+        "title": title.strip(),
+        "description": description.strip(),
+        "amount": amount,
+        "fee_percent": fee_percent,
+        "fee_payer": fee_payer,
+        "fee_amount": fee_breakdown(amount, fee_percent, fee_payer)["fee"],
+        "dispatch_days": int(dispatch_days),
+        "delivery_notes": delivery_notes.strip(),
+        "accept_by": timezone.now() + timedelta(hours=settings.TRANSACTION_ACCEPT_HOURS),
+    }
+
+
+@db_transaction.atomic
+def create_deal(user, *, title, description, amount, fee_payer, dispatch_days, delivery_notes=""):
+    role = _role_of(user)
+    terms = clean_terms(title=title, description=description, amount=amount, fee_payer=fee_payer,
+                        dispatch_days=dispatch_days, delivery_notes=delivery_notes)
     deal = Transaction.objects.create(
-        title=title.strip(),
-        description=description.strip(),
-        amount=amount,
-        fee_percent=fee_percent,
-        fee_payer=fee_payer,
-        fee_amount=fee_breakdown(amount, fee_percent, fee_payer)["fee"],
-        dispatch_days=int(dispatch_days),
-        delivery_notes=delivery_notes.strip(),
+        **terms,
         created_by=user,
         creator_side=role,
         buyer=user if role == CreatorRole.BUYER else None,
         seller=user if role == CreatorRole.SELLER else None,
         seller_invite_token=new_invite_token() if role == CreatorRole.AGENT else None,
-        accept_by=timezone.now() + timedelta(hours=settings.TRANSACTION_ACCEPT_HOURS),
     )
     _event(deal, Action.CREATED, user, to_status=deal.status,
            note=f"Created by the {CreatorRole(role).label.lower()}.")
@@ -224,6 +232,8 @@ def check_can_respond(user, deal, side):
         return "This invitation is no longer open."
     if deal.is_overdue():
         return "This invitation has expired."
+    if deal.invited_user_id and side == Side.SELLER and user.pk != deal.invited_user_id:
+        return "This deal was sent to a different seller."
     if user.pk == deal.created_by_id:
         if deal.is_agent_deal:
             return "You arranged this deal. Send this link to the person it is for."

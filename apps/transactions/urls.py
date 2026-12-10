@@ -15,5 +15,8 @@ urlpatterns = [
     path("transactions/<str:reference>/dispatch/", views.DealDispatchView.as_view(), name="deal-dispatch"),
     path("transactions/<str:reference>/delivered/", views.DealDeliveredView.as_view(), name="deal-delivered"),
     path("transactions/<str:reference>/confirm/", views.DealConfirmView.as_view(), name="deal-confirm"),
+    path("share/me/", views.MyShareLinkView.as_view(), name="share-me"),
+    path("share/<str:code>/", views.ShareLinkView.as_view(), name="share-link"),
+    path("share/<str:code>/deals/", views.ShareLinkDealView.as_view(), name="share-link-deal"),
     path("transactions/<str:reference>/refund/", views.DealRefundView.as_view(), name="deal-refund"),
 ]

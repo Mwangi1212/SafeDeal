@@ -4,7 +4,7 @@ from rest_framework import serializers
 from apps.payments import services as payments
 from apps.payments.serializers import PaymentSerializer, PayoutSerializer
 
-from . import services
+from . import services, sharing
 from .models import FeePayer, Side, Transaction, TransactionEvent
 
 
@@ -89,9 +89,11 @@ class ActivitySerializer(EventSerializer):
 
     def get_deal(self, event):
         deal = event.transaction
-        side = deal.side_of(self.context["request"].user)
+        user = self.context["request"].user
+        side = deal.side_of(user)
+        mine = side.value if side else ("seller" if sharing.is_invited_seller(user, deal) else "agent")
         return {"reference": deal.reference, "title": deal.title, "amount": money(deal.amount),
-                "status": deal.status, "my_side": side.value if side else "agent"}
+                "status": deal.status, "my_side": mine}
 
 
 class DealSerializer(serializers.ModelSerializer):
@@ -109,6 +111,7 @@ class DealSerializer(serializers.ModelSerializer):
     fees = serializers.SerializerMethodField()
     deadline = serializers.DateTimeField(read_only=True)
     invite_links = serializers.SerializerMethodField()
+    respond_token = serializers.SerializerMethodField()
     shipment = serializers.SerializerMethodField()
     payment = serializers.SerializerMethodField()
     can_cancel = serializers.SerializerMethodField()
@@ -127,7 +130,7 @@ class DealSerializer(serializers.ModelSerializer):
             "fee_payer_label", "fees", "dispatch_days", "delivery_notes", "status", "status_label",
             "creator_side", "buyer", "seller", "agent", "my_side", "my_role", "accept_by", "accepted_at", "pay_by",
             "paid_at", "dispatch_by", "confirm_by", "deadline", "closed_at", "close_reason", "created_at",
-            "invite_links", "shipment", "payment", "can_cancel", "can_dispatch", "can_mark_delivered",
+            "invite_links", "respond_token", "shipment", "payment", "can_cancel", "can_dispatch", "can_mark_delivered",
             "can_confirm", "can_refund", "dispute", "can_dispute", "timeline",
         ]
 
@@ -152,7 +155,11 @@ class DealSerializer(serializers.ModelSerializer):
 
     def get_my_role(self, deal):
         side = deal.side_of(self._user())
-        return side.value if side else "agent"
+        if side:
+            return side.value
+        if sharing.is_invited_seller(self._user(), deal):
+            return "seller"  # sent to them from their link; not accepted yet
+        return "agent"
 
     def get_fees(self, deal):
         return {key: money(value) for key, value in deal.fees().items()}
@@ -164,10 +171,18 @@ class DealSerializer(serializers.ModelSerializer):
         links = []
         if not deal.buyer_id:
             links.append({"side": "buyer", "url": f"{settings.SITE_URL}/deal/{deal.invite_token}"})
-        if not deal.seller_id:
+        if not deal.seller_id and not deal.invited_user_id:  # a link-started deal goes to its seller directly
             token = deal.seller_invite_token if deal.is_agent_deal else deal.invite_token
             links.append({"side": "seller", "url": f"{settings.SITE_URL}/deal/{token}"})
         return links
+
+    def get_respond_token(self, deal):
+        """For the seller a link-started deal was sent to: the token that
+        lets them accept or decline it from the deal page."""
+        user = self._user()
+        if deal.status == "pending_acceptance" and sharing.is_invited_seller(user, deal):
+            return deal.invite_token
+        return None
 
     def get_shipment(self, deal):
         shipment = getattr(deal, "shipment", None)  # reverse one-to-one: missing = not dispatched

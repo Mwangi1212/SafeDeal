@@ -14,6 +14,9 @@
   GET  /api/transactions/invite/<token>/        preview an invitation (signed in)
   POST /api/transactions/invite/<token>/accept/
   POST /api/transactions/invite/<token>/decline/
+  GET  /api/share/me/                           my personal link (sellers and agents)
+  GET  /api/share/<code>/                       public: whose link this is (no sign-in)
+  POST /api/share/<code>/deals/                 a buyer starts a deal from the link
 
 Paying is in apps/payments (POST /api/transactions/<reference>/pay/).
 
@@ -25,10 +28,11 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.generics import ListAPIView
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import services
+from . import services, sharing
 from .models import OPEN_STATUSES, Transaction, TransactionEvent, TransactionStatus
 from .serializers import (
     ActivitySerializer,
@@ -44,7 +48,7 @@ CHECK_DEADLINES = [S.PENDING_ACCEPTANCE, S.AWAITING_PAYMENT, S.AWAITING_DISPATCH
 
 def my_deals(user):
     return Transaction.objects.filter(
-        Q(created_by=user) | Q(buyer=user) | Q(seller=user)
+        Q(created_by=user) | Q(buyer=user) | Q(seller=user) | Q(invited_user=user)
     ).select_related("buyer", "seller", "created_by", "dispute", "shipment")
 
 
@@ -71,6 +75,8 @@ class RulesView(APIView):
 def waiting_on(user, deal):
     """True when the deal's next step is this user's to take."""
     side = deal.side_of(user)
+    if deal.status == S.PENDING_ACCEPTANCE:
+        return sharing.is_invited_seller(user, deal)  # a buyer's deal from my link
     if deal.status == S.AWAITING_PAYMENT:
         return side == "buyer"
     if deal.status == S.AWAITING_DISPATCH:
@@ -242,3 +248,50 @@ class InvitationDeclineView(APIView):
         except services.DealError as error:
             return rule_error(error)
         return Response({"detail": "You declined this deal. The other people on it can see that it was declined."})
+
+
+# --- Personal links (sharing.py) ----------------------------------------------------
+
+class MyShareLinkView(APIView):
+    def get(self, request):
+        if not sharing.can_share(request.user):
+            return Response({"detail": "Personal links are for sellers and agents."}, status=status.HTTP_403_FORBIDDEN)
+        return Response({
+            "url": sharing.share_url(request.user),
+            "code": sharing.share_code(request.user),
+            "profile": sharing.public_profile(request.user),
+        })
+
+
+def link_owner(code):
+    owner = sharing.owner_of(code)
+    if owner is None:
+        from django.http import Http404
+
+        raise Http404
+    return owner
+
+
+class ShareLinkView(APIView):
+    """Public: anyone with the link sees whose it is, signed in or not."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request, code):
+        owner = link_owner(code)
+        data = {"profile": sharing.public_profile(owner)}
+        if request.user.is_authenticated:
+            data["blocked_reason"] = sharing.check_can_start(request.user, owner)
+        return Response(data)
+
+
+class ShareLinkDealView(APIView):
+    def post(self, request, code):
+        owner = link_owner(code)
+        data = CreateDealSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        try:
+            deal = sharing.start_deal(request.user, owner, **data.validated_data)
+        except services.DealError as error:
+            return rule_error(error)
+        return deal_response(request, deal, status.HTTP_201_CREATED)

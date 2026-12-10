@@ -1,8 +1,9 @@
 import { NavLink } from 'react-router-dom'
 
+import { useAuth } from '../../context/AuthContext.jsx'
 import Logo from '../brand/Logo.jsx'
 
-/** Main navigation for signed-in users. */
+/** Main navigation for signed-in users. Items with `roles` show only for those roles. */
 const NAV = [
   {
     heading: 'Overview',
@@ -12,6 +13,7 @@ const NAV = [
     heading: 'Transactions',
     items: [
       { to: '/transactions/new', icon: 'plus-circle', label: 'New transaction' },
+      { to: '/share', icon: 'share', label: 'Share my link', roles: ['seller', 'agent'] },
       { to: '/transactions', icon: 'arrow-left-right', label: 'My transactions', end: true },
       { to: '/disputes', icon: 'exclamation-octagon', label: 'Disputes' },
       { to: '/history', icon: 'clock-history', label: 'History' },
@@ -27,6 +29,8 @@ const NAV = [
 ]
 
 export default function Sidebar({ open, onClose, onLogout, unread = 0 }) {
+  const { user } = useAuth()
+  const visible = (item) => !item.roles || item.roles.includes(user?.role)
   return (
     <>
       <aside id="sd-sidebar" className={`sd-sidebar ${open ? 'is-open' : ''}`} aria-label="Account navigation">
@@ -42,7 +46,7 @@ export default function Sidebar({ open, onClose, onLogout, unread = 0 }) {
             <div key={group.heading} className="sd-sidebar-group">
               <p className="sd-sidebar-heading">{group.heading}</p>
               <ul>
-                {group.items.map((item) => (
+                {group.items.filter(visible).map((item) => (
                   <li key={item.label}>
                     <NavLink to={item.to} end={item.end} className="sd-sidebar-link" onClick={onClose}>
                       <i className={`bi bi-${item.icon}`} aria-hidden="true" />

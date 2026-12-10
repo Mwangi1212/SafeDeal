@@ -1,5 +1,6 @@
 import { useToast } from '../../context/ToastContext.jsx'
 import { formatKES } from '../../utils/format.js'
+import ShareButtons from '../share/ShareButtons.jsx'
 
 /**
  * Share a deal's invitation link(s) wherever the deal was agreed: WhatsApp,
@@ -18,35 +19,15 @@ function shareMessage(deal, side, url) {
     + `Open this link to see the terms and accept as the ${side}: ${url}`
 }
 
-function channels(text, url, title) {
-  const t = encodeURIComponent(text)
-  return [
-    { key: 'whatsapp', label: 'WhatsApp', icon: 'whatsapp', href: `https://wa.me/?text=${t}`, className: 'is-whatsapp' },
-    { key: 'telegram', label: 'Telegram', icon: 'telegram', href: `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text.replace(url, '').trim())}` },
-    { key: 'sms', label: 'SMS', icon: 'chat-dots', href: `sms:?&body=${t}` },
-    { key: 'email', label: 'Email', icon: 'envelope', href: `mailto:?subject=${encodeURIComponent(`SafeDeal: ${title}`)}&body=${t}` },
-  ]
-}
-
 function OneLink({ deal, side, url, labelled }) {
   const toast = useToast()
   const text = shareMessage(deal, side, url)
-  const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
-
-  const copy = async (value, what) => {
+  const copy = async () => {
     try {
-      await navigator.clipboard.writeText(value)
-      toast.success(`${what} copied. Paste it into any chat, post or email.`)
+      await navigator.clipboard.writeText(url)
+      toast.success('Link copied. Paste it into any chat, post or email.')
     } catch {
-      toast.error('Could not copy. Select the text and copy it by hand.')
-    }
-  }
-
-  const nativeShare = async () => {
-    try {
-      await navigator.share({ title: `SafeDeal: ${deal.title}`, text, url })
-    } catch {
-      /* the person closed the share sheet */
+      toast.error('Could not copy. Select the link and copy it by hand.')
     }
   }
 
@@ -58,25 +39,11 @@ function OneLink({ deal, side, url, labelled }) {
       </label>
       <div className="sd-invite-link">
         <input id={id} className="form-control" value={url} readOnly onFocus={(e) => e.target.select()} />
-        <button type="button" className="btn btn-primary" onClick={() => copy(url, 'Link')}>
+        <button type="button" className="btn btn-primary" onClick={copy}>
           <i className="bi bi-clipboard me-1" aria-hidden="true" /> Copy link
         </button>
       </div>
-      <div className="sd-share__channels" role="group" aria-label={`Send the ${side}'s link`}>
-        {canNativeShare && (
-          <button type="button" className="sd-share__btn" onClick={nativeShare}>
-            <i className="bi bi-share" aria-hidden="true" /> Share…
-          </button>
-        )}
-        {channels(text, url, deal.title).map((c) => (
-          <a key={c.key} className={`sd-share__btn ${c.className ?? ''}`} href={c.href} target="_blank" rel="noopener noreferrer">
-            <i className={`bi bi-${c.icon}`} aria-hidden="true" /> {c.label}
-          </a>
-        ))}
-        <button type="button" className="sd-share__btn" onClick={() => copy(text, 'Message')}>
-          <i className="bi bi-chat-square-text" aria-hidden="true" /> Copy message
-        </button>
-      </div>
+      <ShareButtons text={text} url={url} title={`SafeDeal: ${deal.title}`} label={`Send the ${side}'s link`} />
     </div>
   )
 }

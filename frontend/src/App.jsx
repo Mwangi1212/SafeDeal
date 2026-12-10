@@ -12,6 +12,7 @@ import NewTransactionPage from './pages/app/NewTransactionPage.jsx'
 import NotificationsPage from './pages/app/NotificationsPage.jsx'
 import OpenDisputePage from './pages/app/OpenDisputePage.jsx'
 import ProfilePage from './pages/app/ProfilePage.jsx'
+import ShareLinkPage from './pages/app/ShareLinkPage.jsx'
 import TransactionDetailPage from './pages/app/TransactionDetailPage.jsx'
 import TransactionsListPage from './pages/app/TransactionsListPage.jsx'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage.jsx'
@@ -25,6 +26,7 @@ import HomePage from './pages/HomePage.jsx'
 import HowItWorksPage from './pages/HowItWorksPage.jsx'
 import InvitePage from './pages/InvitePage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
+import PayLinkPage from './pages/PayLinkPage.jsx'
 import LegalPage from './pages/LegalPage.jsx'
 import RoleServicesPage from './pages/RoleServicesPage.jsx'
 
@@ -47,6 +49,8 @@ export default function App() {
         <Route path="dispute-policy" element={<LegalPage key="dispute-policy" docKey="dispute-policy" />} />
         {/* Deal invitation link: works signed in or out (the page explains what to do) */}
         <Route path="deal/:token" element={<InvitePage />} />
+        {/* A seller's or agent's personal link: buyers start a deal from it */}
+        <Route path="pay/:code" element={<PayLinkPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
 
@@ -76,6 +80,7 @@ export default function App() {
           <Route path="disputes/:reference" element={<DisputeDetailPage />} />
           <Route path="history" element={<HistoryPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="share" element={<ShareLinkPage />} />
         </Route>
       </Route>
     </Routes>

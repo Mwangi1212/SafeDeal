@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 
 import { parseApiError } from '../../api/errors.js'
-import { cancelDeal, fetchDeal } from '../../api/transactions.js'
+import { acceptInvitation, cancelDeal, declineInvitation, fetchDeal } from '../../api/transactions.js'
 import FormAlert from '../../components/forms/FormAlert.jsx'
 import { ConfirmAction, DispatchPanel, PayPanel, actions } from '../../components/transactions/DealActions.jsx'
 import ShareLinks from '../../components/transactions/ShareLinks.jsx'
@@ -21,6 +21,20 @@ function nextStep(deal) {
   const seller = role === 'seller'
   switch (deal.status) {
     case 'pending_acceptance': {
+      if (deal.respond_token) {
+        return {
+          title: `${deal.buyer?.name ?? 'A buyer'} sent you this deal`,
+          text: 'They started it from your SafeDeal link. Check the terms and the price below, then accept or decline.',
+          deadline: ['Answer by', deal.accept_by],
+        }
+      }
+      if (!deal.invite_links.length && role === 'buyer' && !deal.seller) {
+        return {
+          title: 'Sent to the seller',
+          text: "The seller has been notified and will review your terms. You'll get a notification when they accept.",
+          deadline: ['Seller answers by', deal.accept_by],
+        }
+      }
       const waitingFor = deal.invite_links.map((l) => l.side)
       const who = waitingFor.length > 1 ? 'the buyer and the seller' : `the ${waitingFor[0] ?? 'other side'}`
       return {
@@ -63,7 +77,24 @@ function nextStep(deal) {
 }
 
 /** The action panel for the person looking, under the "next step" text. */
+function RespondPanel({ deal, onUpdated, reload }) {
+  return (
+    <div className="d-flex flex-wrap gap-2 align-items-start">
+      <ConfirmAction label="Accept the deal" icon="check2-circle" variant="success"
+        confirmTitle="Accept these terms?" confirmLabel="Yes, accept"
+        confirmText="The buyer then has time to pay by M-Pesa. Don't send the item until the payment is secured."
+        run={() => acceptInvitation(deal.respond_token)} onDone={onUpdated} success="Deal accepted. The buyer has been told to pay." />
+      <ConfirmAction label="Decline" icon="x-circle" variant="outline-secondary" withReason
+        reasonLabel="Reason for the buyer"
+        confirmTitle="Decline this deal?" confirmLabel="Decline the deal"
+        confirmText="The deal closes and the buyer sees that you declined."
+        run={(reason) => declineInvitation(deal.respond_token, reason)} onDone={() => reload()} success="Deal declined." />
+    </div>
+  )
+}
+
 function StepActions({ deal, onUpdated, reload }) {
+  if (deal.respond_token) return <RespondPanel deal={deal} onUpdated={onUpdated} reload={reload} />
   if (deal.status === 'awaiting_payment' && deal.payment?.can_pay) {
     return <PayPanel deal={deal} onUpdated={(d) => (d ? onUpdated(d) : reload())} />
   }
@@ -218,7 +249,10 @@ export default function TransactionDetailPage() {
   return (
     <>
       <p className="mb-2"><Link to="/transactions"><i className="bi bi-arrow-left me-1" aria-hidden="true" />My transactions</Link></p>
-      {location.state?.created && deal.status === 'pending_acceptance' && (
+      {location.state?.fromLink && deal.status === 'pending_acceptance' && (
+        <FormAlert type="success">Deal sent. You&apos;ll be notified when it is accepted, then you can pay by M-Pesa.</FormAlert>
+      )}
+      {location.state?.created && deal.status === 'pending_acceptance' && deal.invite_links.length > 0 && (
         <FormAlert type="success">
           Deal created. Now send the invitation {deal.invite_links.length > 1 ? 'links' : 'link'} below.
         </FormAlert>
