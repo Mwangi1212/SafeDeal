@@ -25,6 +25,12 @@ def env(name, default=None, required=False):
     return value
 
 
+def env_clean(name, default=""):
+    """Like env(), for values pasted from a provider's portal: drops spaces,
+    line breaks and quotes copied along with the value."""
+    return str(env(name, default)).strip().strip("'\"").strip()
+
+
 def env_bool(name, default=False):
     return str(env(name, default)).lower() in {"1", "true", "yes", "on"}
 
@@ -187,27 +193,27 @@ TRANSACTION_INSPECTION_HOURS = int(env("TRANSACTION_INSPECTION_HOURS", "48"))
 # sent to Safaricom and the deal page offers "approve / decline" buttons in
 # place of the PIN prompt.
 # ---------------------------------------------------------------------------
-MPESA_ENV = env("MPESA_ENV", "sandbox")
+MPESA_ENV = env_clean("MPESA_ENV", "sandbox").lower()
 if MPESA_ENV not in {"sandbox", "production"}:
     raise ImproperlyConfigured('MPESA_ENV must be "sandbox" or "production".')
-MPESA_CONSUMER_KEY = env("MPESA_CONSUMER_KEY", "")
-MPESA_CONSUMER_SECRET = env("MPESA_CONSUMER_SECRET", "")
+MPESA_CONSUMER_KEY = env_clean("MPESA_CONSUMER_KEY")
+MPESA_CONSUMER_SECRET = env_clean("MPESA_CONSUMER_SECRET")
 # The paybill or till number that receives buyers' payments, and its
 # Lipa na M-Pesa Online passkey. Sandbox values are on the Daraja portal.
-MPESA_SHORTCODE = env("MPESA_SHORTCODE", "174379")
-MPESA_PASSKEY = env("MPESA_PASSKEY", "")
+MPESA_SHORTCODE = env_clean("MPESA_SHORTCODE", "174379")
+MPESA_PASSKEY = env_clean("MPESA_PASSKEY")
 # "CustomerPayBillOnline" for a paybill, "CustomerBuyGoodsOnline" for a till.
-MPESA_TRANSACTION_TYPE = env("MPESA_TRANSACTION_TYPE", "CustomerPayBillOnline")
+MPESA_TRANSACTION_TYPE = env_clean("MPESA_TRANSACTION_TYPE", "CustomerPayBillOnline")
 # Payouts (B2C). Without these, payouts are queued for staff to send by hand
 # and record in the admin.
-MPESA_B2C_SHORTCODE = env("MPESA_B2C_SHORTCODE", "")
-MPESA_B2C_INITIATOR = env("MPESA_B2C_INITIATOR", "")
-MPESA_B2C_SECURITY_CREDENTIAL = env("MPESA_B2C_SECURITY_CREDENTIAL", "")
+MPESA_B2C_SHORTCODE = env_clean("MPESA_B2C_SHORTCODE")
+MPESA_B2C_INITIATOR = env_clean("MPESA_B2C_INITIATOR")
+MPESA_B2C_SECURITY_CREDENTIAL = env_clean("MPESA_B2C_SECURITY_CREDENTIAL")
 # Safaricom calls these URLs with results, so they must be public HTTPS
 # addresses. Defaults to SITE_URL (set below). The secret is part of the
 # path, so only Safaricom (who we give the URL to) can reach the endpoint.
-MPESA_CALLBACK_BASE_URL = env("MPESA_CALLBACK_BASE_URL", "")
-MPESA_CALLBACK_SECRET = env("MPESA_CALLBACK_SECRET", "")
+MPESA_CALLBACK_BASE_URL = env_clean("MPESA_CALLBACK_BASE_URL")
+MPESA_CALLBACK_SECRET = env_clean("MPESA_CALLBACK_SECRET")
 
 # ---------------------------------------------------------------------------
 # Django REST Framework

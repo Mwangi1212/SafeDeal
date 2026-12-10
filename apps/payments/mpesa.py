@@ -49,13 +49,59 @@ NAIROBI = ZoneInfo("Africa/Nairobi")
 RESULT_SUCCESS = 0
 RESULT_CANCELLED_BY_USER = 1032
 RESULT_TIMEOUT = 1037
-# STK Query answers with this error code while the buyer hasn't finished yet.
+# STK Query answers with this error code, or with result code 4999, while the
+# buyer hasn't finished yet. Neither is an answer.
 QUERY_STILL_PROCESSING = "500.001.1001"
+RESULT_STILL_PROCESSING = 4999
+
+# What Safaricom's result codes mean, in words a buyer understands. Safaricom's
+# own descriptions ("The initiator information is invalid") confuse people.
+RESULT_MESSAGES = {
+    1: "There isn't enough money in that M-Pesa account (or Fuliza limit) for this payment.",
+    1001: "Another M-Pesa payment is in progress on this phone. Wait a minute and try again.",
+    1019: "The M-Pesa prompt expired before it was answered. Please try again.",
+    1025: "M-Pesa could not show the prompt on this phone. Please try again.",
+    1032: "The M-Pesa prompt was cancelled on the phone.",
+    1037: "The phone didn't answer: it may be off, out of network or the prompt timed out. Please try again.",
+    2001: "The M-Pesa PIN entered was wrong. Please try again with the correct PIN.",
+    9999: "M-Pesa could not show the prompt on this phone. Please try again.",
+}
 
 
 class MpesaError(Exception):
     """Daraja could not be reached or refused the request. The message is
     safe to show to the user."""
+
+
+def result_message(result_code, safaricom_desc=""):
+    """A clear sentence for an STK Push result code."""
+    return RESULT_MESSAGES.get(result_code) or safaricom_desc or "M-Pesa did not complete the payment."
+
+
+def _refusal_message(data):
+    """Turn Daraja's refusal of a request into a sentence for the user, and
+    log the details staff need to fix SafeDeal's settings."""
+    raw = str(data.get("errorMessage") or data.get("ResponseDescription") or "")
+    lowered = raw.lower()
+    if "credential" in lowered or "merchant does not exist" in lowered or "invalid businessshortcode" in lowered:
+        logger.error(
+            "M-Pesa refused SafeDeal's paybill details (%s). MPESA_SHORTCODE and MPESA_PASSKEY must belong "
+            "together: for the sandbox, 174379 and the passkey shown on the Daraja simulator (M-Pesa Express). "
+            "Also check MPESA_ENV matches the keys (sandbox keys only work with MPESA_ENV=sandbox).", raw)
+        return "M-Pesa did not accept SafeDeal's paybill details, so no prompt was sent. Staff have been alerted."
+    if "access token" in lowered:
+        logger.error("M-Pesa rejected the access token (%s). Check MPESA_CONSUMER_KEY/SECRET and MPESA_ENV.", raw)
+        return "M-Pesa did not accept SafeDeal's app keys, so no prompt was sent. Staff have been alerted."
+    if "callback" in lowered:
+        logger.error("M-Pesa refused the callback URL (%s). It must be a public https:// address; "
+                     "set MPESA_CALLBACK_BASE_URL or SITE_URL.", raw)
+        return "M-Pesa did not accept SafeDeal's settings, so no prompt was sent. Staff have been alerted."
+    if "phone" in lowered or "partya" in lowered:
+        return "M-Pesa did not accept that phone number. Use a Safaricom number, e.g. 0712 345 678."
+    if "amount" in lowered:
+        return "M-Pesa did not accept that amount."
+    logger.warning("M-Pesa refused a request: %s", data)
+    return raw or "M-Pesa could not send the payment request. Please try again."
 
 
 def stk_configured():
@@ -95,6 +141,12 @@ def access_token():
             auth=(settings.MPESA_CONSUMER_KEY, settings.MPESA_CONSUMER_SECRET),
             timeout=TIMEOUT_SECONDS,
         )
+        if response.status_code in (400, 401, 403):
+            logger.error("M-Pesa refused the consumer key/secret (HTTP %s). Check MPESA_CONSUMER_KEY, "
+                         "MPESA_CONSUMER_SECRET and that MPESA_ENV (%s) matches them.",
+                         response.status_code, settings.MPESA_ENV)
+            raise MpesaError("M-Pesa did not accept SafeDeal's app keys, so no prompt was sent. "
+                             "Staff have been alerted.")
         response.raise_for_status()
         data = response.json()
     except (requests.RequestException, ValueError):
@@ -117,7 +169,7 @@ def _post(path, payload):
         raise MpesaError("M-Pesa is not reachable right now. Please try again in a few minutes.") from None
     if response.status_code >= 400 and "errorCode" not in data:
         logger.error("M-Pesa %s answered %s: %s", path, response.status_code, data)
-        raise MpesaError(data.get("errorMessage") or "M-Pesa refused the request.")
+        raise MpesaError(_refusal_message(data))
     return data
 
 
@@ -150,8 +202,7 @@ def stk_push(*, phone, amount, account_reference, description, callback_url):
     })
     if str(data.get("ResponseCode")) != "0":
         logger.warning("M-Pesa STK Push refused: %s", data)
-        raise MpesaError(data.get("errorMessage") or data.get("ResponseDescription")
-                         or "M-Pesa could not send the payment request.")
+        raise MpesaError(_refusal_message(data))
     return {"merchant_request_id": data["MerchantRequestID"], "checkout_request_id": data["CheckoutRequestID"]}
 
 
@@ -167,7 +218,13 @@ def stk_query(checkout_request_id):
     })
     if data.get("errorCode") == QUERY_STILL_PROCESSING or "ResultCode" not in data:
         return None
-    return {"result_code": int(data["ResultCode"]), "result_desc": data.get("ResultDesc", "")}
+    try:
+        code = int(data["ResultCode"])
+    except (TypeError, ValueError):
+        return None
+    if code == RESULT_STILL_PROCESSING:
+        return None
+    return {"result_code": code, "result_desc": data.get("ResultDesc", "")}
 
 
 def b2c_payment(*, originator_id, phone, amount, remarks, occasion, result_url, timeout_url):

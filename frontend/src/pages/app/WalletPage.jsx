@@ -253,7 +253,8 @@ function DepositForm({ wallet, user, onDone }) {
       {error && <p className="sd-wcard__error" role="alert">{error}</p>}
       {payment && payment.status !== 'success' && (
         <p className="sd-wcard__error" role="alert">
-          {payment.status === 'cancelled' ? 'The deposit was cancelled.' : 'The deposit did not go through.'} You can try again.
+          {payment.status === 'cancelled' ? 'The deposit was cancelled.' : 'The deposit did not go through.'}
+          {payment.message ? ` ${payment.message}` : ' You can try again.'}
         </p>
       )}
       <label htmlFor="deposit-amount" className="form-label small fw-semibold mb-1">Deposit from M-Pesa</label>

@@ -251,6 +251,40 @@ class MpesaModeTests(DealTestCase):
         self.assertEqual(data["status"], "success")
         self.assertEqual(Transaction.objects.get(reference=self.ref).status, "awaiting_dispatch")
 
+    def test_still_processing_is_not_a_failure(self):
+        payment = self.start()
+        Payment.objects.update(created_at=timezone.now() - timedelta(seconds=30))
+        response = mock.Mock(status_code=200)
+        response.json.return_value = {"ResultCode": "4999", "ResultDesc": "The transaction is still under processing"}
+        with mock.patch.object(mpesa, "access_token", return_value="t"), \
+                mock.patch.object(mpesa.requests, "post", return_value=response):
+            data = self.client_for(self.buyer).get(f"/api/payments/{payment['id']}/").json()
+        self.assertEqual(data["status"], "pending")
+
+    def test_wrong_pin_gets_a_clear_message(self):
+        self.start()
+        self.callback(stk_body("ws_CO_1", code=2001))
+        payment = Payment.objects.get()
+        self.assertEqual(payment.status, "failed")
+        self.assertIn("PIN entered was wrong", payment.result_desc)
+
+    def test_paid_after_we_gave_up_still_counts(self):
+        payment = self.start()
+        Payment.objects.update(created_at=timezone.now() - timedelta(minutes=10))
+        with mock.patch.object(mpesa, "stk_query", return_value=None):
+            self.client_for(self.buyer).get(f"/api/payments/{payment['id']}/")
+        self.assertEqual(Payment.objects.get().status, "failed")
+        self.callback(stk_body("ws_CO_1"))  # Safaricom: the buyer did pay
+        self.assertEqual(Payment.objects.get().status, "success")
+        self.assertEqual(Transaction.objects.get(reference=self.ref).status, "awaiting_dispatch")
+
+    def test_failing_status_checks_end_the_wait(self):
+        payment = self.start()
+        Payment.objects.update(created_at=timezone.now() - timedelta(minutes=10))
+        with mock.patch.object(mpesa, "stk_query", side_effect=mpesa.MpesaError("down")):
+            data = self.client_for(self.buyer).get(f"/api/payments/{payment['id']}/").json()
+        self.assertEqual(data["status"], "failed")
+
     def test_stk_error_is_shown_and_recorded(self):
         self.stk_push.side_effect = mpesa.MpesaError("M-Pesa is not reachable right now.")
         res = self.client_for(self.buyer).post(f"/api/transactions/{self.ref}/pay/", {"phone_number": "0712345678"},
@@ -341,6 +375,14 @@ class MpesaHelpersTests(TestCase):
         import base64
 
         self.assertEqual(base64.b64decode(mpesa._stk_password("20261210120000")).decode(), "174379abc20261210120000")
+
+    def test_wrong_credentials_message(self):
+        message = mpesa._refusal_message({"errorCode": "500.001.1001", "errorMessage": "Wrong credentials"})
+        self.assertIn("paybill details", message)
+
+    @override_settings(MPESA_CALLBACK_BASE_URL="http://localhost:5173", MPESA_CALLBACK_SECRET="s")
+    def test_callback_url_is_always_https(self):
+        self.assertTrue(services.callback_url("stk").startswith("https://"))
 
     def test_parse_stk_callback(self):
         parsed = mpesa.parse_stk_callback(stk_body("ws_CO_9"))

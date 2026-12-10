@@ -139,7 +139,7 @@ export function PayPanel({ deal, onUpdated }) {
       {payment && payment.status !== 'success' && (
         <FormAlert type="warning">
           {payment.status === 'cancelled' ? 'The payment was cancelled.' : 'The payment did not go through.'}
-          {payment.message ? ` ${payment.message}` : ''} You can try again.
+          {payment.message ? ` ${payment.message}` : ' You can try again.'}
         </FormAlert>
       )}
       <FormAlert>{error}</FormAlert>

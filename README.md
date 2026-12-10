@@ -466,6 +466,21 @@ buyer paying a deal, or anyone depositing into their wallet) and **Payouts**
    one, payments in still complete through the status check, but B2C results
    won't arrive. On Render the site's own address is used.
 
+**Checking the settings:** `python manage.py check_mpesa` tests the keys
+without printing them, and `python manage.py check_mpesa --phone 07XXXXXXXX`
+also sends a KES 1 prompt to that phone (use your own). If Safaricom answers
+"Wrong credentials", `MPESA_SHORTCODE` and `MPESA_PASSKEY` don't belong
+together: on the sandbox use `174379` with the passkey from *APIs → M-Pesa
+Express → Simulate*, and keep `MPESA_ENV=sandbox`. Spaces or quotes copied
+along with a value are removed automatically.
+
+**What the buyer sees:** M-Pesa's result codes are turned into plain words
+(for example code 2001 becomes "The M-Pesa PIN entered was wrong"). While a
+prompt is still open Safaricom may answer the status check with code 4999
+("still under processing"); SafeDeal keeps waiting rather than failing the
+payment. If a payment was given up on but Safaricom's callback later brings
+a receipt, the payment still counts.
+
 The callback path is `/api/payments/callbacks/<secret>/…`: it avoids the
 words "mpesa" and "safaricom", which Daraja refuses in callback URLs.
 `MPESA_CALLBACK_SECRET` (defaults to a value derived from `DJANGO_SECRET_KEY`)
@@ -539,7 +554,7 @@ payments on Render, add the `MPESA_*` variables from `.env.production.example`.
 .venv/bin/python manage.py test
 ```
 
-The suite (217 tests) covers sign-in, roles, the deal rules and deadlines,
+The suite (223 tests) covers sign-in, roles, the deal rules and deadlines,
 seller invitations (only the invited email can accept, once, before
 expiry; decline; expiry), cancellation emails without duplicates, the fee,
 M-Pesa payments and withdrawals, the ledger always balancing, share links,

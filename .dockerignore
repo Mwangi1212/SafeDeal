@@ -12,4 +12,3 @@ frontend/dist
 .idea
 .env.*
 !.env.example
-.claude

@@ -34,6 +34,7 @@ import secrets
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import transaction as db_transaction
 from django.utils import timezone
@@ -52,9 +53,12 @@ logger = logging.getLogger(__name__)
 
 # Ask Safaricom for the result once a prompt is this old (seconds)...
 QUERY_AFTER_SECONDS = 10
+# ...at most this often per payment (Daraja limits how fast we may ask)...
+QUERY_EVERY_SECONDS = 8
 # ...and give up on it after this long: STK prompts expire on the phone
-# after about a minute.
-ABANDON_AFTER_SECONDS = 5 * 60
+# after about a minute. A payment the buyer did complete still counts if
+# Safaricom's callback arrives later (see finish_payment).
+ABANDON_AFTER_SECONDS = 150
 # Deposit limits, whole shillings. M-Pesa itself caps one payment.
 MIN_DEPOSIT = Decimal("10")
 MAX_DEPOSIT = Decimal("150000")
@@ -76,8 +80,16 @@ def payout_mode():
 
 def callback_url(path):
     """Where Safaricom sends results. The path avoids words such as "mpesa"
-    and "safaricom", which Daraja refuses in callback URLs."""
-    return f"{settings.MPESA_CALLBACK_BASE_URL}/api/payments/callbacks/{settings.MPESA_CALLBACK_SECRET}/{path}/"
+    and "safaricom", which Daraja refuses in callback URLs.
+
+    Daraja also refuses anything but an https:// address. On a laptop
+    (http://localhost) Safaricom couldn't reach us anyway, so we give it an
+    address that can never resolve (".invalid" is reserved for this) and
+    learn the result by asking Safaricom instead (refresh_payment)."""
+    base = settings.MPESA_CALLBACK_BASE_URL
+    if not base.startswith("https://"):
+        base = "https://callbacks-unreachable.invalid"
+    return f"{base}/api/payments/callbacks/{settings.MPESA_CALLBACK_SECRET}/{path}/"
 
 
 def _simulated_receipt():
@@ -241,10 +253,12 @@ def refresh_payment(payment):
     age = (timezone.now() - payment.created_at).total_seconds()
     if age < QUERY_AFTER_SECONDS:
         return payment
+    if not cache.add(f"stk-query-{payment.pk}", 1, QUERY_EVERY_SECONDS) and age <= ABANDON_AFTER_SECONDS:
+        return payment  # asked Safaricom a moment ago
     try:
         result = mpesa.stk_query(payment.checkout_request_id)
     except mpesa.MpesaError:
-        return payment
+        result = None  # couldn't ask: same as "no answer yet"
     if result is None:
         if age > ABANDON_AFTER_SECONDS:
             return finish_payment(payment, result_code=mpesa.RESULT_TIMEOUT,
@@ -272,12 +286,22 @@ def finish_payment(payment, *, result_code, result_desc="", receipt="", amount=N
     payment (callback and query can both arrive): only the first counts."""
     payment = Payment.objects.select_for_update().get(pk=payment.pk)
     if not payment.is_pending:
-        if receipt and not payment.mpesa_receipt:  # the callback brings the receipt the query lacked
-            payment.mpesa_receipt = receipt
-            payment.save(update_fields=["mpesa_receipt"])
-        return payment
+        late_success = (result_code == mpesa.RESULT_SUCCESS and receipt and payment.provider == Provider.MPESA
+                        and payment.status in (Payment.Status.FAILED, Payment.Status.CANCELLED))
+        if not late_success:
+            if receipt and not payment.mpesa_receipt:  # the callback brings the receipt the query lacked
+                payment.mpesa_receipt = receipt
+                payment.save(update_fields=["mpesa_receipt"])
+            return payment
+        # We gave up on this payment (the prompt seemed to expire) but the
+        # buyer did pay: Safaricom's receipt proves it. The money must count.
+        logger.warning("Payment %s marked %s earlier, but M-Pesa reports it paid (%s). Recording it.",
+                       payment.reference, payment.status, receipt)
 
     payment.result_code = result_code
+    if result_code != mpesa.RESULT_SUCCESS and payment.provider == Provider.MPESA:
+        logger.info("Payment %s: M-Pesa result %s (%s).", payment.reference, result_code, result_desc)
+        result_desc = mpesa.result_message(result_code, result_desc)
     payment.result_desc = (result_desc or "")[:255]
     payment.mpesa_receipt = receipt or ""
     payment.completed_at = timezone.now()
