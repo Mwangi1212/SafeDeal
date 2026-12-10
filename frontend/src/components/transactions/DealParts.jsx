@@ -1,15 +1,21 @@
 import { formatDateTime, formatKES, timeLeft } from '../../utils/format.js'
 import './transactions.css'
 
-/** Fee breakdown: price, SafeDeal fee and who pays it, totals for each side. */
-export function FeeBreakdown({ amount, fees, feePercent, feePayerLabel, highlight }) {
+/**
+ * Price, SafeDeal's fee and the total the buyer pays. The buyer pays the
+ * fee; older deals where the seller shared it also show what the seller gets.
+ */
+export function FeeBreakdown({ amount, fees, feePercent, highlight }) {
   if (!fees) return null
+  const sellerFee = Number(fees.seller_fee ?? fees.sellerFee ?? 0)
   const rows = [
-    { label: 'Item price', value: formatKES(amount) },
-    { label: `SafeDeal fee (${Number(feePercent)}%)`, value: formatKES(fees.fee), note: feePayerLabel },
-    { label: 'Buyer pays', value: formatKES(fees.buyer_pays ?? fees.buyerPays), strong: true, me: highlight === 'buyer' },
-    { label: 'Seller receives', value: formatKES(fees.seller_receives ?? fees.sellerReceives), strong: true, me: highlight === 'seller' },
+    { label: 'Price', value: formatKES(amount) },
+    { label: `SafeDeal fee (${Number(feePercent)}%)`, value: formatKES(fees.fee) },
+    { label: 'Total the buyer pays', value: formatKES(fees.buyer_pays ?? fees.buyerPays), strong: true, me: highlight === 'buyer' },
   ]
+  if (sellerFee > 0 || highlight === 'seller') {
+    rows.push({ label: 'Seller receives', value: formatKES(fees.seller_receives ?? fees.sellerReceives), strong: true, me: highlight === 'seller' })
+  }
   return (
     <dl className="sd-fees">
       {rows.map((row) => (
@@ -17,7 +23,6 @@ export function FeeBreakdown({ amount, fees, feePercent, feePayerLabel, highligh
           <dt>
             {row.label}
             {row.me && <span className="sd-fees__you">You</span>}
-            {row.note && <span className="sd-fees__note">{row.note}</span>}
           </dt>
           <dd className="sd-figure">{row.value}</dd>
         </div>

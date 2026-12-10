@@ -1,0 +1,12 @@
+{% autoescape off %}Hello {{ first_name|default:"there" }},
+
+The deal "{{ deal.title }}" (reference {{ deal.reference }}) has been cancelled.
+
+What happened: {{ deal.close_reason|default:"The deal was cancelled." }}
+
+What happens next: no payment had been made into this deal, so there is nothing to refund and nothing more you need to do. If you still want to go ahead, you can start a new deal on SafeDeal at any time.
+
+View the deal: {{ site_url }}/transactions/{{ deal.reference }}
+
+— The SafeDeal team
+{% endautoescape %}

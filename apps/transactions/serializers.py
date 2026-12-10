@@ -5,7 +5,7 @@ from apps.payments import services as payments
 from apps.payments.serializers import PaymentSerializer, PayoutSerializer
 
 from . import services, sharing
-from .models import FeePayer, Side, Transaction, TransactionEvent
+from .models import Side, Transaction, TransactionEvent
 
 
 def person(user):
@@ -32,9 +32,6 @@ class CreateDealSerializer(serializers.Serializer):
         "invalid": "Enter the price as a number, for example 2500.",
         "required": "Enter the price.",
     })
-    fee_payer = serializers.ChoiceField(choices=FeePayer.choices, error_messages={
-        "invalid_choice": "Choose who pays the SafeDeal fee.", "required": "Choose who pays the SafeDeal fee.",
-    })
     dispatch_days = serializers.IntegerField(
         min_value=settings.TRANSACTION_DISPATCH_DAYS_MIN, max_value=settings.TRANSACTION_DISPATCH_DAYS_MAX,
         error_messages={
@@ -44,6 +41,10 @@ class CreateDealSerializer(serializers.Serializer):
         },
     )
     delivery_notes = serializers.CharField(max_length=500, required=False, allow_blank=True, trim_whitespace=True)
+    # Seller Details (buyers): who to invite. Checked in services.clean_seller_details.
+    seller_name = serializers.CharField(max_length=150, required=False, allow_blank=True, trim_whitespace=True)
+    seller_email = serializers.CharField(max_length=254, required=False, allow_blank=True, trim_whitespace=True)
+    seller_phone = serializers.CharField(max_length=30, required=False, allow_blank=True, trim_whitespace=True)
 
     def validate_amount(self, value):
         if value != value.to_integral_value():
@@ -111,6 +112,7 @@ class DealSerializer(serializers.ModelSerializer):
     fees = serializers.SerializerMethodField()
     deadline = serializers.DateTimeField(read_only=True)
     invite_links = serializers.SerializerMethodField()
+    seller_invitation = serializers.SerializerMethodField()
     respond_token = serializers.SerializerMethodField()
     shipment = serializers.SerializerMethodField()
     payment = serializers.SerializerMethodField()
@@ -130,7 +132,7 @@ class DealSerializer(serializers.ModelSerializer):
             "fee_payer_label", "fees", "dispatch_days", "delivery_notes", "status", "status_label",
             "creator_side", "buyer", "seller", "agent", "my_side", "my_role", "accept_by", "accepted_at", "pay_by",
             "paid_at", "dispatch_by", "confirm_by", "deadline", "closed_at", "close_reason", "created_at",
-            "invite_links", "respond_token", "shipment", "payment", "can_cancel", "can_dispatch", "can_mark_delivered",
+            "invite_links", "seller_invitation", "respond_token", "shipment", "payment", "can_cancel", "can_dispatch", "can_mark_delivered",
             "can_confirm", "can_refund", "dispute", "can_dispute", "timeline",
         ]
 
@@ -175,6 +177,17 @@ class DealSerializer(serializers.ModelSerializer):
             token = deal.seller_invite_token if deal.is_agent_deal else deal.invite_token
             links.append({"side": "seller", "url": f"{settings.SITE_URL}/deal/{token}"})
         return links
+
+    def get_seller_invitation(self, deal):
+        """The seller the buyer invited, and how the invitation stands. Only
+        for the person who created the deal."""
+        invitation = getattr(deal, "seller_invitation", None)  # reverse one-to-one: missing = None
+        if invitation is None or self._user().pk != deal.created_by_id:
+            return None
+        return {
+            "name": invitation.name, "email": invitation.email, "phone": invitation.phone_number,
+            "status": invitation.status, "emailed_at": invitation.emailed_at,
+        }
 
     def get_respond_token(self, deal):
         """For the seller a link-started deal was sent to: the token that
@@ -250,6 +263,7 @@ class InvitationSerializer(serializers.ModelSerializer):
     invited_side = serializers.SerializerMethodField()
     created_by = serializers.SerializerMethodField()
     other_party = serializers.SerializerMethodField()
+    invitee = serializers.SerializerMethodField()
     can_respond = serializers.SerializerMethodField()
     blocked_reason = serializers.SerializerMethodField()
     status_label = serializers.CharField(source="get_status_display")
@@ -259,7 +273,7 @@ class InvitationSerializer(serializers.ModelSerializer):
         fields = [
             "reference", "title", "description", "amount", "currency", "fee_percent", "fee_payer",
             "fee_payer_label", "fees", "dispatch_days", "delivery_notes", "status", "status_label",
-            "creator_side", "invited_side", "created_by", "other_party", "accept_by", "can_respond",
+            "creator_side", "invited_side", "created_by", "other_party", "invitee", "accept_by", "can_respond",
             "blocked_reason",
         ]
 
@@ -284,6 +298,11 @@ class InvitationSerializer(serializers.ModelSerializer):
             return None
         other = deal.seller if self._side(deal) == Side.BUYER else deal.buyer
         return person(other)
+
+    def get_invitee(self, deal):
+        """Who a buyer invited by name (first name only here)."""
+        invitation = getattr(deal, "seller_invitation", None)
+        return {"first_name": invitation.name.split(" ")[0]} if invitation else None
 
     def get_blocked_reason(self, deal):
         return services.check_can_respond(self._user(), deal, self._side(deal))

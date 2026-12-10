@@ -167,10 +167,13 @@ MEDIA_ROOT = BASE_DIR / "media"
 # ---------------------------------------------------------------------------
 from decimal import Decimal  # noqa: E402
 
-TRANSACTION_FEE_PERCENT = Decimal(env("TRANSACTION_FEE_PERCENT", "2.5"))
+# SafeDeal's fee, always paid by the buyer on top of the price. Change it here
+# (or with the environment variable); the frontend reads it from the API.
+TRANSACTION_FEE_PERCENT = Decimal(env("TRANSACTION_FEE_PERCENT", "0.5"))
 TRANSACTION_MIN_AMOUNT = Decimal(env("TRANSACTION_MIN_AMOUNT", "100"))        # KES
 TRANSACTION_MAX_AMOUNT = Decimal(env("TRANSACTION_MAX_AMOUNT", "1000000"))    # KES
-TRANSACTION_ACCEPT_HOURS = int(env("TRANSACTION_ACCEPT_HOURS", "72"))   # invite link expires
+# How long an invitation (link and email) stays valid before the deal expires.
+TRANSACTION_ACCEPT_HOURS = int(env("TRANSACTION_ACCEPT_HOURS", "72"))
 TRANSACTION_PAY_HOURS = int(env("TRANSACTION_PAY_HOURS", "48"))         # after acceptance
 TRANSACTION_DISPATCH_DAYS_MIN = 1
 TRANSACTION_DISPATCH_DAYS_MAX = 14

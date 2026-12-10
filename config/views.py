@@ -18,10 +18,9 @@ def link_preview(request):
     the page's Open Graph <meta> tags without running any JavaScript, so the
     server adds them.
 
-    A deal invitation link (/deal/<token>) previews the item and price, so
-    the person receiving it sees what it is before opening it. Only the
-    title, price and role are shown: the description, names and contact
-    details stay behind sign-in.
+    A deal invitation link (/deal/<token>) gets a general "you're invited"
+    preview: the item, price and names stay behind sign-in, because anyone
+    can paste a link anywhere.
     """
     title, description = "SafeDeal: protected payments for online deals", SITE_DESCRIPTION
     parts = request.path.strip("/").split("/")
@@ -32,13 +31,12 @@ def link_preview(request):
 
         deal = Transaction.objects.filter(
             Q(invite_token=parts[1]) | Q(seller_invite_token=parts[1]), status="pending_acceptance",
-        ).first()
+        ).exists()
         if deal:
-            side = deal.side_for_token(parts[1])
-            title = f"{deal.title} · KES {deal.amount:,.0f} · SafeDeal"
+            title = "You're invited to a protected deal on SafeDeal"
             description = (
-                f"You're invited to this deal as the {side.label.lower()}. Payment is made by M-Pesa and held "
-                "by SafeDeal until the buyer confirms delivery. Open the link to see the terms and accept."
+                "Payment is made by M-Pesa and held by SafeDeal until the buyer confirms delivery. "
+                "Sign in to see the terms and accept."
             )
     if len(parts) == 2 and parts[0] == "pay":
         from apps.transactions.sharing import owner_of

@@ -14,6 +14,7 @@ import { useAuth } from '../../context/AuthContext.jsx'
 import usePageTitle from '../../hooks/usePageTitle.js'
 import { formatKES } from '../../utils/format.js'
 import '../../components/transactions/transactions.css'
+import './wallet.css'
 
 function greeting() {
   const hour = new Date().getHours()
@@ -84,6 +85,36 @@ export default function DashboardPage() {
         )}
       </div>
 
+      {/* Wallet first: the only place on the dashboard that shows money balances. */}
+      {wallet && (
+        <section className="sd-wcard sd-dash-wcard mb-4" aria-labelledby="dash-wallet-title">
+          <span className="sd-wcard__orb sd-wcard__orb--1" aria-hidden="true" />
+          <span className="sd-wcard__orb sd-wcard__orb--2" aria-hidden="true" />
+          <div className="sd-wcard__top">
+            <span id="dash-wallet-title" className="sd-wcard__brand"><i className="bi bi-shield-check" aria-hidden="true" /> SafeDeal Wallet</span>
+            <span className="d-flex align-items-center gap-2">
+              <button type="button" className="sd-eye" onClick={toggleMoney} aria-pressed={hideMoney}
+                title={hideMoney ? 'Show balance' : 'Hide balance'}>
+                <i className={`bi bi-${hideMoney ? 'eye-slash' : 'eye'}`} aria-hidden="true" />
+                <span className="visually-hidden">{hideMoney ? 'Show balance' : 'Hide balance'}</span>
+              </button>
+              <span className="sd-wcard__chip" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="sd-dash-wcard__body">
+            <div>
+              <p className="sd-wcard__label">Available balance</p>
+              <p className="sd-wcard__value sd-figure">{money(wallet.available)}</p>
+            </div>
+            <dl className="sd-dash-wcard__figures">
+              <div><dt>Protected</dt><dd className="sd-figure">{money(wallet.protected)}</dd></div>
+              <div><dt>Held for you</dt><dd className="sd-figure">{money(wallet.incoming_protected)}</dd></div>
+            </dl>
+            <Link to="/wallet" className="btn sd-wcard__go">Open wallet <i className="bi bi-arrow-right" aria-hidden="true" /></Link>
+          </div>
+        </section>
+      )}
+
       <div className="row g-3 mb-4">
         <div className="col-sm-6 col-xl-3"><SummaryCard icon="arrow-left-right" label="Active transactions" value={count('active')} /></div>
         <div className="col-sm-6 col-xl-3"><SummaryCard icon="hourglass-split" tone="amber" label="Awaiting your action" value={count('awaiting_you')} /></div>
@@ -91,22 +122,6 @@ export default function DashboardPage() {
         <div className="col-sm-6 col-xl-3"><SummaryCard icon="exclamation-octagon" tone="red" label="Open disputes" value={count('disputed')} /></div>
       </div>
 
-      {wallet && (
-        <section className="sd-card sd-panel sd-dash-wallet mb-4" aria-labelledby="dash-wallet-title">
-          <h2 id="dash-wallet-title" className="sd-panel-title mb-0"><i className="bi bi-wallet2 me-2" aria-hidden="true" />Wallet</h2>
-          <dl className="sd-dash-wallet__figures">
-            <div><dt>Available</dt><dd className="sd-figure">{money(wallet.available)}</dd></div>
-            <div><dt>Protected funds</dt><dd className="sd-figure">{money(wallet.protected)}</dd></div>
-            <div><dt>Held for you</dt><dd className="sd-figure">{money(wallet.incoming_protected)}</dd></div>
-          </dl>
-          <button type="button" className="sd-eye" onClick={toggleMoney} aria-pressed={hideMoney}
-            title={hideMoney ? 'Show balance' : 'Hide balance'}>
-            <i className={`bi bi-${hideMoney ? 'eye-slash' : 'eye'}`} aria-hidden="true" />
-            <span className="visually-hidden">{hideMoney ? 'Show balance' : 'Hide balance'}</span>
-          </button>
-          <Link to="/wallet" className="btn btn-outline-primary btn-sm">Open wallet</Link>
-        </section>
-      )}
 
       <div className="row g-3">
         <div className="col-lg-8">

@@ -96,8 +96,7 @@ export function PayPanel({ deal, onUpdated }) {
           {simulated ? (
             <>
               <p className="small mb-2">
-                Test mode: M-Pesa is not connected, so no prompt is sent. Choose what the buyer does with the
-                prompt for <strong>{formatKES(payment.amount)}</strong>:
+                Test mode: approve or cancel the payment of <strong>{formatKES(payment.amount)}</strong>.
               </p>
               <div className="d-flex flex-wrap gap-2">
                 <button type="button" className="btn btn-success btn-sm" onClick={() => simulate(true)} disabled={busy}>
@@ -110,8 +109,7 @@ export function PayPanel({ deal, onUpdated }) {
             </>
           ) : (
             <p className="small mb-0">
-              An M-Pesa prompt for <strong>{formatKES(payment.amount)}</strong> was sent to {payment.phone}. Enter your
-              M-Pesa PIN to pay. This page updates by itself.
+              Enter your M-Pesa PIN on {payment.phone} to pay <strong>{formatKES(payment.amount)}</strong>.
               <span className="sd-pay__spinner" aria-hidden="true" />
             </p>
           )}
@@ -137,9 +135,7 @@ export function PayPanel({ deal, onUpdated }) {
           <i className="bi bi-phone me-1" aria-hidden="true" />{busy ? 'Sending…' : `Pay ${formatKES(total)}`}
         </button>
       </div>
-      <p className="sd-field-help mb-0">
-        You will get an M-Pesa prompt on this phone. The money is held by SafeDeal, not sent to the seller.
-      </p>
+      <p className="sd-field-help mb-0">You&apos;ll get an M-Pesa prompt on this phone.</p>
     </form>
   )
 }

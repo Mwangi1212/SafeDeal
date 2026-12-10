@@ -28,6 +28,14 @@ function nextStep(deal) {
           deadline: ['Answer by', deal.accept_by],
         }
       }
+      if (deal.seller_invitation) {
+        const inv = deal.seller_invitation
+        return {
+          title: `Invitation sent to ${inv.name}`,
+          text: `We emailed ${inv.email} a secure link to review and accept. You'll be notified when they answer.`,
+          deadline: ['Invitation expires', deal.accept_by],
+        }
+      }
       if (!deal.invite_links.length && role === 'buyer' && !deal.seller) {
         return {
           title: 'Sent to the seller',
@@ -88,6 +96,82 @@ function nextStep(deal) {
     default:
       return null
   }
+}
+
+/** The nine stages of a deal, from creation to the money being released. */
+function stagesOf(deal) {
+  const st = deal.status
+  const paidStages = ['payment_secured', 'awaiting_dispatch', 'shipped', 'delivered', 'awaiting_confirmation',
+    'release_pending', 'completed', 'disputed', 'refund_pending', 'refunded']
+  const confirmed = ['release_pending', 'completed'].includes(st)
+  const invitee = { buyer: 'Seller', seller: 'Buyer', agent: 'Buyer and seller' }[deal.creator_side] ?? 'Seller'
+  return [
+    { label: 'Deal created', done: true },
+    { label: `${invitee} invited`, done: true },
+    { label: `${invitee} accepted`, done: Boolean(deal.accepted_at) },
+    { label: 'Payment pending', done: Boolean(deal.paid_at) || paidStages.includes(st) },
+    { label: 'Payment confirmed', done: Boolean(deal.paid_at) },
+    { label: 'Dispatched', done: Boolean(deal.shipment?.dispatched_at) },
+    { label: 'Delivered', done: Boolean(deal.shipment?.delivered_at) },
+    { label: 'Buyer confirmed', done: confirmed },
+    { label: 'Completed', done: st === 'completed' },
+  ]
+}
+
+const STOPPED = {
+  cancelled: 'This deal was cancelled.',
+  disputed: 'Paused: a dispute is open.',
+  refund_pending: 'Stopped: the buyer is being refunded.',
+  refunded: 'Stopped: the buyer was refunded.',
+}
+
+function DealProgress({ deal }) {
+  const stages = stagesOf(deal)
+  const current = stages.findIndex((s) => !s.done)
+  const stopped = STOPPED[deal.status]
+  return (
+    <section className="sd-card sd-panel sd-progress" aria-label="Deal progress">
+      <ol className="sd-progress__list">
+        {stages.map((stage, i) => {
+          const state = stage.done ? 'done' : i === current && !stopped ? 'current' : 'todo'
+          return (
+            <li key={stage.label} className={`is-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
+              <span className="sd-progress__dot">{stage.done ? <i className="bi bi-check-lg" aria-hidden="true" /> : i + 1}</span>
+              <span className="sd-progress__label">{stage.label}</span>
+            </li>
+          )
+        })}
+      </ol>
+      {stopped && <p className="sd-progress__stopped">{stopped}</p>}
+    </section>
+  )
+}
+
+const INVITE_STATUS = {
+  pending: { label: 'Waiting for reply', tone: 'amber' },
+  accepted: { label: 'Accepted', tone: 'green' },
+  declined: { label: 'Declined', tone: 'red' },
+  expired: { label: 'Expired', tone: 'neutral' },
+  cancelled: { label: 'Cancelled', tone: 'neutral' },
+}
+
+/** For the buyer: who they invited and how the invitation stands. */
+function InvitationPanel({ invitation }) {
+  const look = INVITE_STATUS[invitation.status] ?? INVITE_STATUS.pending
+  return (
+    <section className="sd-card sd-panel" aria-labelledby="invite-title">
+      <div className="d-flex justify-content-between align-items-center gap-2 mb-2">
+        <h2 id="invite-title" className="sd-panel-title mb-0">Seller invitation</h2>
+        <span className={`sd-pill is-${look.tone}`}>{look.label}</span>
+      </div>
+      <dl className="sd-invite-facts">
+        <div><dt>Name</dt><dd>{invitation.name}</dd></div>
+        <div><dt>Email</dt><dd>{invitation.email}</dd></div>
+        {invitation.phone && <div><dt>Phone</dt><dd>{invitation.phone}</dd></div>}
+        <div><dt>Emailed</dt><dd>{invitation.emailed_at ? formatDateTime(invitation.emailed_at) : 'Sending…'}</dd></div>
+      </dl>
+    </section>
+  )
 }
 
 /** The action panel for the person looking, under the "next step" text. */
@@ -284,6 +368,8 @@ export default function TransactionDetailPage() {
 
       <div className="row g-3">
         <div className="col-lg-7 d-flex flex-column gap-3">
+          <DealProgress deal={deal} />
+
           {step && (
             <section className={`sd-card sd-panel sd-next-step ${step.done ? 'is-done' : ''}`} aria-labelledby="next-title">
               <h2 id="next-title">{step.title}</h2>
@@ -326,14 +412,14 @@ export default function TransactionDetailPage() {
         <div className="col-lg-5 d-flex flex-column gap-3">
           <section className="sd-card sd-panel" aria-labelledby="money-title">
             <h2 id="money-title" className="sd-panel-title">Money</h2>
-            <FeeBreakdown amount={deal.amount} fees={deal.fees} feePercent={deal.fee_percent}
-              feePayerLabel={deal.fee_payer_label} highlight={deal.my_side} />
+            <FeeBreakdown amount={deal.amount} fees={deal.fees} feePercent={deal.fee_percent} highlight={deal.my_side} />
             {deal.payment && <MoneyRecords payment={deal.payment} />}
             {deal.payment?.mode === 'simulated' && (
-              <p className="sd-demo-note"><i className="bi bi-info-circle" aria-hidden="true" />
-                Test mode: M-Pesa is not connected, so payments are simulated and no real money moves.</p>
+              <p className="sd-demo-note">Test mode: no real money moves.</p>
             )}
           </section>
+
+          {deal.seller_invitation && <InvitationPanel invitation={deal.seller_invitation} />}
 
           <section className="sd-card sd-panel" aria-labelledby="people-title">
             <h2 id="people-title" className="sd-panel-title">People</h2>

@@ -33,7 +33,7 @@ class WalletTests(DealTestCase):
     def test_payment_is_protected_not_available(self):
         ref = self.paid_deal()
         buyer, seller = self.wallet(self.buyer), self.wallet(self.seller)
-        self.assertEqual((buyer["protected"], buyer["available"]), ("46125.00", "0.00"))
+        self.assertEqual((buyer["protected"], buyer["available"]), ("45225.00", "0.00"))
         # The buyer's payment does not become the seller's money.
         self.assertEqual((seller["available"], seller["incoming_protected"]), ("0.00", "45000.00"))
         self.assertEqual(self.kinds(self.buyer), ["funds_protected", "payment_received"])
@@ -57,16 +57,16 @@ class WalletTests(DealTestCase):
                          ("45000.00", "45000.00", "0.00"))
         self.assertEqual((seller["completed_count"], seller["fees_paid"]), (1, "0.00"))
         buyer = self.wallet(self.buyer)
-        self.assertEqual((buyer["protected"], buyer["available"], buyer["fees_paid"]), ("0.00", "0.00", "1125.00"))
+        self.assertEqual((buyer["protected"], buyer["available"], buyer["fees_paid"]), ("0.00", "0.00", "225.00"))
         self.assertEqual(self.kinds(self.seller)[:2], ["release_confirmed", "release_initiated"])
-        self.assertEqual(services.balance(None, "fees"), Decimal("1125"))
+        self.assertEqual(services.balance(None, "fees"), Decimal("225"))
 
     def test_refund_flow(self):
         ref = self.paid_deal()
         self.client_for(self.seller).post(f"/api/transactions/{ref}/refund/", {"reason": "Sold out"}, format="json")
         buyer = self.wallet(self.buyer)
         self.assertEqual((buyer["available"], buyer["refunds_received"], buyer["protected"]),
-                         ("46125.00", "46125.00", "0.00"))
+                         ("45225.00", "45225.00", "0.00"))
         self.assertEqual(self.kinds(self.buyer)[:2], ["refund_confirmed", "refund_initiated"])
         self.assertEqual(Transaction.objects.get(reference=ref).status, "refunded")
 

@@ -28,6 +28,7 @@ from apps.notifications.services import notify, notify_many
 
 from .models import (
     CreatorRole,
+    SellerInvitation,
     FeePayer,
     Side,
     Transaction,
@@ -64,7 +65,7 @@ def rules():
         "inspection_hours": settings.TRANSACTION_INSPECTION_HOURS,
         "dispatch_days_min": settings.TRANSACTION_DISPATCH_DAYS_MIN,
         "dispatch_days_max": settings.TRANSACTION_DISPATCH_DAYS_MAX,
-        "fee_payers": [{"value": v, "label": label} for v, label in FeePayer.choices],
+        "fee_payer": FeePayer.BUYER,  # the buyer always pays SafeDeal's fee
         "payment_mode": payment_mode(),
     }
 
@@ -92,6 +93,12 @@ def _transition(deal, new_status, actor, action, note=""):
     deal.save()
     _event(deal, action, actor, from_status=old, to_status=new_status, note=note)
     logger.info("Deal %s: %s -> %s (%s)", deal.reference, old, new_status, action)
+    if new_status == Status.CANCELLED:
+        # Every way a deal can be cancelled (cancel, decline, expiry) passes
+        # here, so this is the one place that emails about it. Sent after the
+        # change is saved; emails.py makes sure nobody gets it twice.
+        deal_id = deal.pk
+        db_transaction.on_commit(lambda: _email_cancellation(deal_id))
 
 
 def _name(user):
@@ -182,13 +189,31 @@ def _clean_amount(value):
     return amount.quantize(Decimal("1"))
 
 
+def _email_cancellation(deal_id):
+    from apps.notifications import emails
+
+    emails.send_cancellation(deal_id)
+
+
+def _email_invitation(deal_id):
+    from apps.notifications import emails
+
+    emails.send_invitation(deal_id)
+
+
+def _mask_email(email):
+    name, _, domain = email.partition("@")
+    return f"{name[:1]}•••@{domain}"
+
+
 # --- Creating and joining ---------------------------------------------------
 
-def clean_terms(*, title, description, amount, fee_payer, dispatch_days, delivery_notes=""):
-    """Check a deal's terms. Returns them ready to store, with the fee."""
+def clean_terms(*, title, description, amount, dispatch_days, delivery_notes="", fee_payer=FeePayer.BUYER):
+    """Check a deal's terms. Returns them ready to store, with the fee.
+    The buyer always pays SafeDeal's fee (fee_payer is kept only so older
+    callers keep working; anything but "buyer" is ignored)."""
     amount = _clean_amount(amount)
-    if fee_payer not in FeePayer.values:
-        raise DealError("Choose who pays the SafeDeal fee.")
+    fee_payer = FeePayer.BUYER
     low, high = settings.TRANSACTION_DISPATCH_DAYS_MIN, settings.TRANSACTION_DISPATCH_DAYS_MAX
     if not (low <= int(dispatch_days) <= high):
         raise DealError(f"Dispatch time must be between {low} and {high} days.")
@@ -206,11 +231,45 @@ def clean_terms(*, title, description, amount, fee_payer, dispatch_days, deliver
     }
 
 
+def clean_seller_details(buyer, *, name, email, phone=""):
+    """Check the Seller Details a buyer typed. Returns (name, email, phone)."""
+    from django.core.exceptions import ValidationError
+    from django.core.validators import validate_email
+
+    from apps.accounts.phone import normalize_phone
+
+    name, email, phone = (name or "").strip(), (email or "").strip().lower(), (phone or "").strip()
+    if not name:
+        raise DealError("Enter the seller's full name.")
+    try:
+        validate_email(email)
+    except ValidationError:
+        raise DealError("Enter the seller's email address, for example name@gmail.com.") from None
+    if email == buyer.email.lower():
+        raise DealError("That's your own email address. Enter the seller's.")
+    if phone:
+        try:
+            phone = normalize_phone(phone)
+        except ValidationError as error:
+            raise DealError(error.messages[0]) from None
+    return name[:150], email, phone
+
+
 @db_transaction.atomic
-def create_deal(user, *, title, description, amount, fee_payer, dispatch_days, delivery_notes=""):
+def create_deal(user, *, title, description, amount, dispatch_days, delivery_notes="", fee_payer=None,
+                seller_name="", seller_email="", seller_phone=""):
+    """Create a deal. A buyer names the seller (Seller Details): SafeDeal then
+    emails them the invitation link."""
     role = _role_of(user)
-    terms = clean_terms(title=title, description=description, amount=amount, fee_payer=fee_payer,
+    terms = clean_terms(title=title, description=description, amount=amount,
                         dispatch_days=dispatch_days, delivery_notes=delivery_notes)
+    invite = None
+    if role == CreatorRole.BUYER:
+        invite = clean_seller_details(user, name=seller_name, email=seller_email, phone=seller_phone)
+    # An existing seller account with that email sees the deal on their dashboard at once.
+    existing_seller = (
+        User.objects.filter(email__iexact=invite[1], role=User.Role.SELLER, is_active=True).first() if invite else None
+    )
     deal = Transaction.objects.create(
         **terms,
         created_by=user,
@@ -218,9 +277,19 @@ def create_deal(user, *, title, description, amount, fee_payer, dispatch_days, d
         buyer=user if role == CreatorRole.BUYER else None,
         seller=user if role == CreatorRole.SELLER else None,
         seller_invite_token=new_invite_token() if role == CreatorRole.AGENT else None,
+        invited_user=existing_seller,
     )
     _event(deal, Action.CREATED, user, to_status=deal.status,
            note=f"Created by the {CreatorRole(role).label.lower()}.")
+    if invite:
+        name, email, phone = invite
+        SellerInvitation.objects.create(transaction=deal, name=name, email=email, phone_number=phone)
+        _event(deal, Action.INVITED, user, note=f"Invitation sent to {name} ({_mask_email(email)}).")
+        if existing_seller:
+            notify(existing_seller, NotifyKind.DEAL, f"New deal from {_name(user)}: {deal.title}",
+                   "Review the terms and accept or decline.", _link(deal))
+        deal_id = deal.pk
+        db_transaction.on_commit(lambda: _email_invitation(deal_id))
     return deal
 
 
@@ -234,6 +303,10 @@ def check_can_respond(user, deal, side):
         return "This invitation has expired."
     if deal.invited_user_id and side == Side.SELLER and user.pk != deal.invited_user_id:
         return "This deal was sent to a different seller."
+    invitation = getattr(deal, "seller_invitation", None)  # reverse one-to-one: missing = None
+    if invitation and side == Side.SELLER and user.email.lower() != invitation.email.lower():
+        return (f"This invitation was sent to {_mask_email(invitation.email)}. "
+                "Sign in with that email address to accept it.")
     if user.pk == deal.created_by_id:
         if deal.is_agent_deal:
             return "You arranged this deal. Send this link to the person it is for."

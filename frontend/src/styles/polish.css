@@ -77,36 +77,6 @@ a.sd-card:hover, .sd-deal-row:hover { transform: translateY(-2px); box-shadow: v
 .sd-summary:has(.is-green) { --sd-tile-glow: rgba(100, 123, 96, 0.16); }
 .sd-summary:has(.is-red) { --sd-tile-glow: rgba(181, 71, 58, 0.12); }
 
-/* Dashboard wallet strip: a small version of the wallet card */
-.sd-dash-wallet {
-  background: #3A271E;
-  border: 0;
-  color: var(--sd-white);
-  box-shadow: var(--sd-shadow);
-  position: relative;
-  overflow: hidden;
-}
-.sd-dash-wallet::before {
-  content: '';
-  position: absolute;
-  right: -60px;
-  top: -80px;
-  width: 260px;
-  height: 260px;
-  border-radius: 50%;
-  background: var(--sd-orange-strong);
-  opacity: 0.9;
-}
-.sd-dash-wallet .sd-panel-title, .sd-dash-wallet__figures dd { color: var(--sd-white); position: relative; }
-.sd-dash-wallet__figures dt { color: rgba(255, 255, 255, 0.75); }
-.sd-dash-wallet .btn-outline-primary {
-  --bs-btn-color: var(--sd-white);
-  --bs-btn-border-color: rgba(255, 255, 255, 0.5);
-  --bs-btn-hover-bg: rgba(255, 255, 255, 0.15);
-  --bs-btn-hover-border-color: var(--sd-white);
-  position: relative;
-}
-
 /* ---- Deal pages ----------------------------------------------------------- */
 .sd-next-step {
   border-left: 0;

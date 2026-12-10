@@ -34,3 +34,27 @@ class Notification(models.Model):
     @property
     def is_read(self):
         return self.read_at is not None
+
+
+class EmailLog(models.Model):
+    """One row per email SafeDeal sends about a deal. The unique constraint
+    stops the same email (kind) going to the same address twice for one
+    deal, however many times the code that triggers it runs."""
+
+    kind = models.CharField(max_length=30)
+    transaction = models.ForeignKey(
+        "transactions.Transaction", on_delete=models.CASCADE, related_name="email_logs",
+    )
+    to = models.EmailField()
+    sent = models.BooleanField(default=False)
+    error = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["kind", "transaction", "to"], name="one_email_per_kind_deal_address"),
+        ]
+
+    def __str__(self):
+        return f"{self.kind} · {self.transaction_id} · {self.to}"

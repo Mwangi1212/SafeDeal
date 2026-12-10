@@ -23,9 +23,3 @@
 .sd-checklist-steps .is-done .sd-check { background: var(--sd-green); border-color: var(--sd-green); color: var(--sd-white); }
 .sd-checklist-steps strong { display: block; color: var(--sd-espresso); font-size: 0.93rem; }
 .sd-checklist-steps span.sd-check-text { font-size: 0.85rem; color: var(--sd-text-muted); }
-
-/* Wallet strip on the dashboard */
-.sd-dash-wallet { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
-.sd-dash-wallet__figures { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin: 0; flex: 1; }
-.sd-dash-wallet__figures dt { font-weight: 400; font-size: 0.8rem; color: var(--sd-text-muted); }
-.sd-dash-wallet__figures dd { margin: 0; font-weight: 700; color: var(--sd-espresso); font-size: 1.1rem; }

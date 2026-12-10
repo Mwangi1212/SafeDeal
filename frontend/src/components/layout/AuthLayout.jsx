@@ -22,7 +22,7 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
           </ul>
         </div>
         <p className="sd-auth-brand-note">
-          <i className="bi bi-info-circle" /> In development — M-Pesa test system, no real money moves.
+          In development: M-Pesa test system, no real money moves.
         </p>
       </aside>
 

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 
+import { LogoMark } from '../components/brand/Logo.jsx'
 import HeroChat from '../components/landing/HeroChat.jsx'
 import Reveal from '../components/ui/Reveal.jsx'
 import usePageTitle from '../hooks/usePageTitle.js'
@@ -54,6 +55,9 @@ const SELLERS = [
 
 const PLACES = ['WhatsApp', 'Instagram', 'Facebook Marketplace', 'Jiji', 'TikTok', 'X (Twitter)']
 
+// "Safe" in deep brown, "Deal" in burnt orange, like the logo.
+const BRAND_LETTERS = 'SafeDeal'.split('')
+
 /** A hand-drawn underline. */
 function Scribble() {
   return (
@@ -73,24 +77,33 @@ export default function HomePage() {
         <div className="container">
           <div className="row align-items-center g-5">
             <div className="col-lg-6">
-              <p className="sd-home-tag sd-enter" style={{ '--sd-delay': 0 }}>
-                For deals agreed on WhatsApp, Instagram, Jiji and everywhere else
-              </p>
-              <h1 id="hero-title" className="sd-home-title sd-enter" style={{ '--sd-delay': 1 }}>
+              {/* The brand moment: the rings draw themselves, "SafeDeal" rises letter
+                  by letter, then the tagline. Screen readers hear the name once. */}
+              <div className="sd-hero-brand sd-home-brand">
+                <LogoMark size={64} />
+                <span className="sd-hero-brand-word" aria-hidden="true">
+                  {BRAND_LETTERS.map((letter, i) => (
+                    <span key={i} className={i >= 4 ? 'is-accent' : ''} style={{ '--sd-i': i }}>{letter}</span>
+                  ))}
+                </span>
+                <span className="visually-hidden">SafeDeal</span>
+              </div>
+              <p className="sd-home-tagline sd-enter" style={{ '--sd-delay': 9 }}>Your money is safe until your deal is done.</p>
+              <h1 id="hero-title" className="sd-home-title sd-enter" style={{ '--sd-delay': 11 }}>
                 Buy and sell online with <span className="sd-home-underline">confidence<Scribble /></span>.
               </h1>
-              <p className="sd-home-lead sd-enter" style={{ '--sd-delay': 2 }}>
+              <p className="sd-home-lead sd-enter" style={{ '--sd-delay': 12 }}>
                 Found a deal with someone you&apos;ve never met? Pay through SafeDeal. Your M-Pesa payment waits
                 with us until the item reaches you, and only then is the seller paid. No more &ldquo;send money
                 first&rdquo;.
               </p>
-              <div className="sd-home-actions sd-enter" style={{ '--sd-delay': 3 }}>
+              <div className="sd-home-actions sd-enter" style={{ '--sd-delay': 13 }}>
                 <Link to="/register" className="btn btn-primary btn-lg">Start a safe deal</Link>
                 <a href="#how" className="sd-home-link">See how it works <i className="bi bi-arrow-down-short" aria-hidden="true" /></a>
               </div>
-              <ul className="sd-home-promises sd-enter" style={{ '--sd-delay': 4 }}>
+              <ul className="sd-home-promises sd-enter" style={{ '--sd-delay': 14 }}>
                 <li><i className="bi bi-check2" aria-hidden="true" /> Free to sign up</li>
-                <li><i className="bi bi-check2" aria-hidden="true" /> 2.5% fee, shown before anyone agrees</li>
+                <li><i className="bi bi-check2" aria-hidden="true" /> Small 0.5% fee, paid by the buyer</li>
                 <li><i className="bi bi-check2" aria-hidden="true" /> Full refund if it&apos;s never sent</li>
               </ul>
             </div>
@@ -183,7 +196,7 @@ export default function HomePage() {
           <div className="sd-home-cta__card">
             <div>
               <h2 id="cta-title">Your next deal, without the worry.</h2>
-              <p>Signing up is free. The 2.5% fee applies only to deals, and you see it before anyone agrees.</p>
+              <p>Signing up is free. The buyer pays a small 0.5% fee on each deal, shown before anyone agrees.</p>
             </div>
             <div className="sd-home-cta__actions">
               <Link to="/register" className="btn btn-lg sd-home-cta__btn">Create my free account</Link>

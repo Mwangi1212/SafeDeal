@@ -43,8 +43,11 @@ class DealTestCase(TestCase):
         self.buyer = self.make_user("buyer")
 
     def create(self, user=None, **overrides):
-        res = self.client_for(user or self.seller).post("/api/transactions/", {**DEAL, **overrides}, format="json")
-        return res
+        user = user or self.seller
+        data = {**DEAL, **overrides}
+        if user.role == "buyer":  # buyers name the seller they invite (Seller Details)
+            data = {"seller_name": "Brian Seller", "seller_email": "invited-seller@example.com", **data}
+        return self.client_for(user).post("/api/transactions/", data, format="json")
 
     def token(self, reference):
         return Transaction.objects.get(reference=reference).invite_token
@@ -89,8 +92,8 @@ class CreateTests(DealTestCase):
         self.assertTrue(data["reference"].startswith("SD-"))
         self.assertEqual(data["status"], "pending_acceptance")
         self.assertEqual(data["my_side"], "seller")
-        self.assertEqual(data["fees"]["fee"], "1125.00")
-        self.assertEqual(data["fees"]["buyer_pays"], "46125.00")
+        self.assertEqual(data["fees"]["fee"], "225.00")
+        self.assertEqual(data["fees"]["buyer_pays"], "45225.00")
         self.assertEqual([link["side"] for link in data["invite_links"]], ["buyer"])
         self.assertIn("/deal/", data["invite_links"][0]["url"])
         self.assertIsNone(data["buyer"])
@@ -339,9 +342,10 @@ class LinkPreviewTests(DealTestCase):
 
         request = RequestFactory().get(f"/deal/{self.token(ref)}")
         title, description = link_preview(request)
-        self.assertEqual(title, "iPhone 13 & case · KES 45,000 · SafeDeal")
-        self.assertIn("as the buyer", description)
-        # Nothing private: no names, no description text.
+        self.assertEqual(title, "You're invited to a protected deal on SafeDeal")
+        # Nothing about the deal is public: no item, price or names.
+        self.assertNotIn("iPhone", title + description)
+        self.assertNotIn("45,000", title + description)
         self.assertNotIn(self.seller.first_name, title + description)
 
     def test_unknown_or_closed_link_gets_the_general_preview(self):

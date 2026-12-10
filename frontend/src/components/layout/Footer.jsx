@@ -60,7 +60,7 @@ export default function Footer() {
         <div className="sd-footer-bottom">
           <span>© {year} SafeDeal. All rights reserved.</span>
           <span className="sd-footer-notice">
-            <i className="bi bi-info-circle" aria-hidden="true" /> SafeDeal is in development and uses
+            SafeDeal is in development and uses
             M-Pesa&apos;s test system: no real funds are held.
           </span>
         </div>

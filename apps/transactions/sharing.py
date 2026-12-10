@@ -108,6 +108,8 @@ def start_deal(buyer, owner, **terms):
     problem = check_can_start(buyer, owner)
     if problem:
         raise services.DealError(problem)
+    for key in ("seller_name", "seller_email", "seller_phone", "fee_payer"):
+        terms.pop(key, None)  # the seller is the link's owner; the buyer pays the fee
     clean = services.clean_terms(**terms)
     name = buyer.get_full_name() or "A buyer"
     if owner.role == User.Role.SELLER:

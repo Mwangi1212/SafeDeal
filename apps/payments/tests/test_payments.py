@@ -38,7 +38,7 @@ class TestModePaymentTests(DealTestCase):
         payment = res.json()
         self.assertEqual(payment["status"], "pending")
         self.assertEqual(payment["provider"], "simulated")
-        self.assertEqual(payment["amount"], "46125.00")  # price + 2.5% fee paid by the buyer
+        self.assertEqual(payment["amount"], "45225.00")  # price + 0.5% fee, always paid by the buyer
         self.assertEqual(payment["phone"], "0712 *** 678")
 
         deal = self.client_buyer.post(f"/api/payments/{payment['id']}/simulate/", {"approve": True}, format="json").json()
@@ -151,7 +151,7 @@ class DeliveryTests(DealTestCase):
         data = self.client_for(self.buyer).get(self.url).json()
         self.assertEqual(data["status"], "refunded")
         refund = Payout.objects.get()
-        self.assertEqual((refund.kind, refund.recipient, refund.amount), ("refund", self.buyer, Decimal("46125")))
+        self.assertEqual((refund.kind, refund.recipient, refund.amount), ("refund", self.buyer, Decimal("45225")))
 
     def test_seller_can_refund_before_dispatch(self):
         res = self.post(self.seller, "refund", {"reason": "Out of stock"})
@@ -175,7 +175,7 @@ MPESA_KEYS = dict(
 )
 
 
-def stk_body(checkout_id, code=0, amount=46125, receipt="TLK123ABC"):
+def stk_body(checkout_id, code=0, amount=45225, receipt="TLK123ABC"):
     callback = {"MerchantRequestID": "m-1", "CheckoutRequestID": checkout_id, "ResultCode": code,
                 "ResultDesc": "The service request is processed successfully." if code == 0 else "Request cancelled by user"}
     if code == 0:
@@ -211,7 +211,7 @@ class MpesaModeTests(DealTestCase):
         self.assertEqual(payment["provider"], "mpesa")
         kwargs = self.stk_push.call_args.kwargs
         self.assertEqual((kwargs["phone"], kwargs["amount"], kwargs["account_reference"]),
-                         ("+254712345678", Decimal("46125"), self.ref))
+                         ("+254712345678", Decimal("45225"), self.ref))
         self.assertTrue(kwargs["callback_url"].endswith("/api/payments/mpesa/callback-secret/stk/"))
 
     def test_success_callback_secures_payment(self):
@@ -265,7 +265,7 @@ class MpesaModeTests(DealTestCase):
         Transaction.objects.filter(reference=self.ref).update(status="cancelled")
         self.callback(stk_body("ws_CO_1"))
         self.assertFalse(Payout.objects.exists())  # nothing sent anywhere
-        self.assertEqual(summary(self.buyer)["available"], Decimal("46125"))
+        self.assertEqual(summary(self.buyer)["available"], Decimal("45225"))
 
     def complete_deal(self):
         self.start()
@@ -345,7 +345,7 @@ class MpesaHelpersTests(TestCase):
     def test_parse_stk_callback(self):
         parsed = mpesa.parse_stk_callback(stk_body("ws_CO_9"))
         self.assertEqual((parsed["checkout_request_id"], parsed["result_code"], parsed["receipt"], parsed["amount"]),
-                         ("ws_CO_9", 0, "TLK123ABC", 46125))
+                         ("ws_CO_9", 0, "TLK123ABC", 45225))
         self.assertEqual(mpesa.parse_stk_callback(stk_body("ws_CO_9", code=1032))["receipt"], "")
 
     def test_modes(self):

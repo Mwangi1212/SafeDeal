@@ -89,11 +89,9 @@ export default function HowItWorksPage() {
             ))}
           </div>
           <div className="sd-callout mt-5">
-            <i className="bi bi-info-circle" aria-hidden="true" />
             <p>
-              <strong>About payments:</strong> buyers pay with M-Pesa through Safaricom&apos;s Daraja API, and
-              sellers are paid into their SafeDeal wallet when a deal completes, then withdraw to M-Pesa. While SafeDeal runs on Safaricom&apos;s test
-              system, no real money moves.
+              <strong>Payments:</strong> buyers pay by M-Pesa; sellers are paid into their SafeDeal wallet and
+              withdraw to M-Pesa. SafeDeal is in test mode, so no real money moves yet.
             </p>
           </div>
         </div>

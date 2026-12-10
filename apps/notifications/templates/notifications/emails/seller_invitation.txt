@@ -1,0 +1,20 @@
+{% autoescape off %}Hello {{ invitation.name|default:"there" }},
+
+{{ buyer_name }} would like to buy from you through SafeDeal, and has invited you to a protected deal:
+
+    {{ deal.title }}
+    Price: KES {{ deal.amount|floatformat:"0g" }}
+    Reference: {{ deal.reference }}
+
+How it protects you: the buyer pays SafeDeal by M-Pesa first. You'll see that the money is secured before you send anything, and it is released to you once the buyer confirms delivery.
+
+Review the deal and accept or decline here:
+{{ url }}
+
+To accept, sign in (or create a free account) with this email address: {{ invitation.email }}.
+The invitation is open until {{ deal.accept_by|date:"j F Y, H:i" }} (Nairobi time).
+
+If you don't know {{ buyer_name }}, you can simply ignore this email.
+
+— The SafeDeal team
+{% endautoescape %}

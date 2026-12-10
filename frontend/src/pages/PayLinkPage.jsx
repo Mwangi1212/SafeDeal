@@ -123,9 +123,6 @@ export default function PayLinkPage() {
           {!rules && <LoadingRegion label="Loading…"><div className="sd-card p-4"><SkeletonText lines={6} /></div></LoadingRegion>}
           {rules && (
             <DealTermsForm rules={rules} onCreate={start} highlight="buyer" heading="What are you buying?"
-              acceptNote={isAgent
-                ? `${profile.name} will send the seller a link; the seller has ${rules.accept_hours} hours to accept.`
-                : `${profile.name} has ${rules.accept_hours} hours to accept these terms.`}
               submitLabel={`Send to ${profile.name}`} />
           )}
         </>

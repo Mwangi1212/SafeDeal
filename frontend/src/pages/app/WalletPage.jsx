@@ -30,11 +30,11 @@ import './wallet.css'
 // The money buckets, in the order and colours used by the bar and the tiles.
 const BUCKETS = [
   { key: 'available', label: 'Available', icon: 'wallet2', tone: 'orange', hint: 'Yours to withdraw.' },
-  { key: 'protected', label: 'Protected funds', icon: 'shield-lock', tone: 'sage', hint: 'Your payments held on deals you are buying.' },
-  { key: 'incoming_protected', label: 'Held for you', icon: 'safe2', tone: 'gold', hint: "Buyers' payments on deals you sell. Yours once released." },
-  { key: 'pending_releases', label: 'Pending releases', icon: 'hourglass-split', tone: 'plum', hint: 'Released by a deal, waiting for confirmation.' },
-  { key: 'pending_refunds', label: 'Pending refunds', icon: 'arrow-counterclockwise', tone: 'clay', hint: 'On their way back to your available balance.' },
-  { key: 'withdrawing', label: 'Withdrawing', icon: 'send', tone: 'cocoa', hint: 'Asked for, not yet confirmed sent to M-Pesa.' },
+  { key: 'protected', label: 'Protected funds', icon: 'shield-lock', tone: 'sage', hint: 'Your payments held on deals.' },
+  { key: 'incoming_protected', label: 'Held for you', icon: 'safe2', tone: 'gold', hint: 'Yours once the buyer confirms.' },
+  { key: 'pending_releases', label: 'Pending releases', icon: 'hourglass-split', tone: 'plum', hint: 'On the way to Available.' },
+  { key: 'pending_refunds', label: 'Pending refunds', icon: 'arrow-counterclockwise', tone: 'clay', hint: 'On the way back to you.' },
+  { key: 'withdrawing', label: 'Withdrawing', icon: 'send', tone: 'cocoa', hint: 'On the way to your M-Pesa.' },
 ]
 
 const KIND_LOOK = {
@@ -148,7 +148,7 @@ function WalletCard({ wallet, user, onWithdrawn }) {
 
       <div className="sd-wcard__withdraw">
         {wallet.withdraw_blocked_reason ? (
-          <p className="mb-0 small"><i className="bi bi-info-circle me-1" aria-hidden="true" />{wallet.withdraw_blocked_reason}</p>
+          <p className="mb-0 small">{wallet.withdraw_blocked_reason}</p>
         ) : (
           <form onSubmit={submit} noValidate>
             {error && <p className="sd-wcard__error" role="alert">{error}</p>}
@@ -162,7 +162,7 @@ function WalletCard({ wallet, user, onWithdrawn }) {
                 {busy ? 'Sending…' : <>Withdraw <i className="bi bi-arrow-right" aria-hidden="true" /></>}
               </button>
             </div>
-            <p className="sd-wcard__note">Only to your own number. Change it in your <Link to="/profile">profile</Link>.</p>
+            <p className="sd-wcard__note">To your own M-Pesa number.</p>
           </form>
         )}
       </div>
@@ -199,11 +199,10 @@ function MoneyMap({ wallet }) {
           </ul>
         </>
       ) : (
-        <p className="text-secondary mb-0 mt-2">Nothing yet. Money appears here as soon as a deal is paid.</p>
+        <p className="text-secondary mb-0 mt-2">Nothing here yet.</p>
       )}
       <p className="sd-moneymap__rule">
-        <i className="bi bi-lock-fill" aria-hidden="true" /> Only <strong>Available</strong> can be withdrawn. Protected and
-        pending money stays locked until its deal is settled.
+        <i className="bi bi-lock-fill" aria-hidden="true" /> Only <strong>Available</strong> money can be withdrawn.
       </p>
     </section>
   )
@@ -280,7 +279,7 @@ export default function WalletPage() {
       <div className="sd-page-header">
         <div>
           <h1>Wallet</h1>
-          <p>Your money on SafeDeal, calculated from a permanent ledger of every movement.</p>
+          <p>Your money on SafeDeal.</p>
         </div>
       </div>
 

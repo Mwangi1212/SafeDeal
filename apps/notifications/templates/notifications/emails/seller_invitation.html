@@ -1,0 +1,23 @@
+<!doctype html>
+<html><body style="margin:0;background:#FBF3E8;font-family:Arial,Helvetica,sans-serif;color:#3A271E;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;padding:32px;">
+        <tr><td>
+          <p style="margin:0 0 20px;font-size:20px;font-weight:bold;">Safe<span style="color:#A9572F;">Deal</span></p>
+          <p style="margin:0 0 12px;font-size:16px;">Hello {{ invitation.name|default:"there" }},</p>
+          <p style="margin:0 0 20px;font-size:16px;line-height:1.5;"><strong>{{ buyer_name }}</strong> would like to buy from you through SafeDeal, and has invited you to a protected deal.</p>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FBF3E8;border-radius:12px;padding:16px;margin:0 0 20px;">
+            <tr><td style="font-size:15px;font-weight:bold;padding-bottom:4px;">{{ deal.title }}</td></tr>
+            <tr><td style="font-size:22px;font-weight:bold;color:#A9572F;padding-bottom:4px;">KES {{ deal.amount|floatformat:"0g" }}</td></tr>
+            <tr><td style="font-size:13px;color:#6E5C50;">Reference {{ deal.reference }}</td></tr>
+          </table>
+          <p style="margin:0 0 24px;font-size:15px;line-height:1.5;">The buyer pays SafeDeal by M-Pesa first. You'll see the money is secured before you send anything, and it's released to you once the buyer confirms delivery.</p>
+          <p style="margin:0 0 24px;"><a href="{{ url }}" style="display:inline-block;background:#A9572F;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:999px;">Review the deal</a></p>
+          <p style="margin:0 0 8px;font-size:13px;color:#6E5C50;line-height:1.5;">Sign in or create a free account with <strong>{{ invitation.email }}</strong> to accept. The invitation is open until {{ deal.accept_by|date:"j F Y, H:i" }} (Nairobi time).</p>
+          <p style="margin:0;font-size:13px;color:#6E5C50;">If you don't know {{ buyer_name }}, you can simply ignore this email.</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body></html>

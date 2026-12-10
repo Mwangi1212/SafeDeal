@@ -278,12 +278,28 @@ How it behaves (apps/accounts/google.py):
 
 A deal is between one buyer and one seller. The buyer, the seller, or an
 **agent** (a broker arranging the deal for both of them) creates it at
-**New transaction** and shares a private invitation link (`/deal/<token>`).
-An agent gets two links: one for the buyer and one for the seller.
+**New transaction** (fill in → review → confirm).
+
+- **A buyer** fills in **Seller details** (name, email, optional phone).
+  SafeDeal emails the seller a secure invitation link (`/deal/<token>`).
+  Only an account signed in **with that email** can accept, once, before the
+  link expires (`TRANSACTION_ACCEPT_HOURS`, 72 h by default). If the email
+  already belongs to a seller account, the deal also appears on their
+  dashboard straight away. The buyer sees the invitation's status (pending,
+  accepted, declined, expired) on the deal page. Accounts are never created
+  automatically, so there are no duplicates.
+- **A seller** shares the invitation link with the buyer themselves.
+- **An agent** gets two links: one for the buyer and one for the seller.
+
+SafeDeal sends email only (no SMS). Emails go out after the change is
+saved, and an `EmailLog` row stops the same email reaching the same address
+twice (`apps/notifications/emails.py`): the seller's invitation, and a
+"deal cancelled" email to everyone on the deal (and an invited seller) when
+a deal is cancelled, declined or expires.
 
 | Step | Who | Rule |
 |------|-----|------|
-| Create | Buyer, seller or agent | Price KES 100–1,000,000 in whole shillings; dispatch time 1–14 days; creator picks who pays the fee |
+| Create | Buyer, seller or agent | Price KES 100–1,000,000 in whole shillings; dispatch time 1–14 days; the buyer always pays the fee |
 | Accept / decline | The other side (or both, for an agent's deal) | Matching account role, within 72 h; each link works once |
 | Pay | Buyer, by M-Pesa | Within 48 h of acceptance; the money is held by SafeDeal |
 | Dispatch | Seller | Within the agreed days; records courier, tracking number or handover. Missed → buyer refunded automatically |
@@ -297,10 +313,13 @@ timeline, which can't be edited, and everyone on the deal sees it. The
 rules live in `apps/transactions/services.py`; the page only shows the
 buttons the server allows.
 
-Fee and limits are settings (`TRANSACTION_*` in `config/settings.py`,
-overridable by environment variables). Each deal keeps the fee percentage
-it was created with. Fees are rounded to whole shillings because M-Pesa
-has no cents.
+**Fee:** SafeDeal's fee is **0.5%**, always paid by the buyer on top of the
+price (the seller receives the full price). Change it with
+`TRANSACTION_FEE_PERCENT` (an environment variable, or `config/settings.py`);
+the frontend reads it from the API, so nothing else needs changing. Each
+deal keeps the fee percentage it was created with. Fees are rounded to whole
+shillings because M-Pesa has no cents. Limits and deadlines are the other
+`TRANSACTION_*` settings.
 
 **Deadlines** are applied the next time anyone opens the deal. To also
 apply them to deals nobody opens, run this regularly (for example every 15

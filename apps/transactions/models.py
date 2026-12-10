@@ -263,6 +263,7 @@ class TransactionEvent(models.Model):
 
     class Action(models.TextChoices):
         CREATED = "created", "Deal created"
+        INVITED = "invited", "Seller invited"
         ACCEPTED = "accepted", "Deal accepted"
         DECLINED = "declined", "Invitation declined"
         CANCELLED = "cancelled", "Deal cancelled"
@@ -301,3 +302,38 @@ class TransactionEvent(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValidationError("Timeline events cannot be deleted.")
+
+
+class SellerInvitation(models.Model):
+    """The seller a buyer invited by name, email and phone when creating a
+    deal. SafeDeal emails them the invitation (email only: no SMS). The
+    phone number is kept for the buyer's reference. The invitation link is
+    the deal's own secure invite_token, so it
+    expires with the deal (accept_by). Only a signed-in account with this
+    email address can accept it (services.check_can_respond)."""
+
+    transaction = models.OneToOneField(Transaction, on_delete=models.CASCADE, related_name="seller_invitation")
+    name = models.CharField(max_length=150)
+    email = models.EmailField()
+    phone_number = models.CharField(max_length=16, blank=True)  # E.164, optional
+    emailed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.transaction.reference} → {self.email}"
+
+    @property
+    def status(self):
+        """pending, accepted, declined, expired or cancelled: worked out from
+        the deal, so it can never disagree with it."""
+        deal = self.transaction
+        if deal.seller_id:
+            return "accepted"
+        if deal.status == TransactionStatus.PENDING_ACCEPTANCE:
+            return "expired" if deal.is_overdue() else "pending"
+        last = deal.events.filter(to_status=TransactionStatus.CANCELLED).last()
+        if last and last.action == TransactionEvent.Action.DECLINED:
+            return "declined"
+        if last and last.action == TransactionEvent.Action.EXPIRED:
+            return "expired"
+        return "cancelled"

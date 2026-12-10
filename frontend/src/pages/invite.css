@@ -1,0 +1,29 @@
+/* ---- Deal invitation page (InvitePage.jsx): warm and welcoming ------------ */
+.sd-invitepage { padding: clamp(2.5rem, 6vw, 4.5rem) 0; background: #FBF3E8; min-height: 70vh; }
+.sd-invitepage .sd-invite { max-width: 820px; }
+
+/* Signed out */
+.sd-welcome { max-width: 620px; margin: 0 auto; text-align: center; padding: clamp(2rem, 5vw, 3rem); border-radius: 24px; background: var(--sd-white); box-shadow: var(--sd-shadow); }
+.sd-welcome__seal { display: inline-grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--sd-green-soft); color: var(--sd-green-strong); font-size: 2rem; }
+.sd-welcome__eyebrow { margin: 1rem 0 0.25rem; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sd-orange-strong); }
+.sd-welcome h1 { font-size: clamp(1.6rem, 3.6vw, 2.2rem); }
+.sd-welcome__lead { color: var(--sd-text-muted); font-size: 1.05rem; margin: 0.75rem 0 1.5rem; }
+.sd-welcome__points { list-style: none; padding: 0; margin: 0 auto 1.75rem; display: grid; gap: 0.6rem; text-align: left; max-width: 400px; }
+.sd-welcome__points li { display: flex; gap: 0.65rem; align-items: center; color: var(--sd-text); }
+.sd-welcome__points i { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #FBF3E8; color: var(--sd-orange-strong); flex: none; }
+.sd-welcome__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+.sd-welcome__small { margin: 1rem 0 0; font-size: 0.85rem; color: var(--sd-text-muted); }
+
+/* Signed in */
+.sd-invite-head { display: flex; gap: 1.1rem; align-items: center; margin-bottom: 1.5rem; }
+.sd-invite-head__avatar { display: grid; place-items: center; flex: none; width: 64px; height: 64px; border-radius: 50%; background: var(--sd-orange-strong); color: var(--sd-white); font-weight: 800; font-size: 1.35rem; box-shadow: 0 0 0 5px var(--sd-white); }
+.sd-invite-head__hi { margin: 0; color: var(--sd-text-muted); }
+.sd-invite-head h1 { font-size: clamp(1.4rem, 3vw, 1.9rem); margin: 0.1rem 0; font-weight: 500; }
+.sd-invite-head h1 strong { font-weight: 700; }
+.sd-invite-head__sub { margin: 0; color: var(--sd-text-muted); }
+.sd-invite-deal__ref { margin: 0; font-size: 0.8rem; color: var(--sd-text-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.sd-invite-deal__title { font-size: 1.35rem; margin: 0.2rem 0 0.6rem; }
+.sd-invite-means ol { margin: 0 0 1rem; padding-left: 1.25rem; display: grid; gap: 0.4rem; color: var(--sd-text); }
+.sd-invite-means .sd-invite__actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+.sd-invite-decline { margin-top: 1rem; padding: 1rem; border-radius: var(--sd-radius); background: #FBF3E8; }
+@media (max-width: 575.98px) { .sd-invite-head { flex-direction: column; text-align: center; } }

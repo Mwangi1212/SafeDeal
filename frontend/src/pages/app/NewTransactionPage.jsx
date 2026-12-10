@@ -60,8 +60,10 @@ export default function NewTransactionPage() {
           <h1>New transaction</h1>
           <p>
             {isAgent
-              ? 'Describe the deal you are arranging. You get one link for the buyer and one for the seller; nothing is binding until both accept.'
-              : `Describe the deal and send the link to the ${otherSide}. Nothing is binding until they accept.`}
+              ? 'Describe the deal. You get one link for the buyer and one for the seller.'
+              : mySide === 'buyer'
+                ? "Describe what you're buying and who from. We'll invite the seller by email."
+                : `Describe the deal and send the link to the ${otherSide}.`}
           </p>
         </div>
       </div>
@@ -70,9 +72,8 @@ export default function NewTransactionPage() {
       {!rules && !loadError && <LoadingRegion label="Loading…"><div className="sd-card p-4"><SkeletonText lines={6} /></div></LoadingRegion>}
 
       {rules && (
-        <DealTermsForm rules={rules} onCreate={create} highlight={mySide}
-          acceptNote={`${isAgent ? 'The buyer and the seller have' : `The ${otherSide} has`} ${rules.accept_hours} hours to accept.`}
-          submitLabel={isAgent ? 'Create deal and get the two links' : 'Create deal and get the link'} />
+        <DealTermsForm rules={rules} onCreate={create} highlight={mySide} withSeller={mySide === 'buyer'}
+          submitLabel={mySide === 'buyer' ? 'Confirm and send invitation' : isAgent ? 'Create deal and get the two links' : 'Create deal and get the link'} />
       )}
     </>
   )

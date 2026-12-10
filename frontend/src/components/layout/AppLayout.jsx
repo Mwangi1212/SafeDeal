@@ -56,8 +56,7 @@ export default function AppLayout() {
           </button>
 
           <div className="sd-topbar-notice">
-            <i className="bi bi-info-circle" aria-hidden="true" />
-            <span>Development: M-Pesa test system, no real money moves.</span>
+            <span>Test mode: no real money moves</span>
           </div>
 
           <UserMenu user={user} onLogout={handleLogout} />

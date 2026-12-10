@@ -208,3 +208,50 @@
 .sd-pay-link__how { margin: 0; }
 .sd-link-steps { padding-left: 1.2rem; margin: 0 0 1rem; display: grid; gap: 0.5rem; color: var(--sd-text); }
 @media (max-width: 575.98px) { .sd-pay-link__card { flex-direction: column; text-align: center; } }
+
+/* Deal progress tracker (TransactionDetailPage DealProgress) */
+.sd-progress { padding: 1.1rem 1.25rem; }
+.sd-progress__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(9, 1fr); }
+.sd-progress__list li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; text-align: center; font-size: 0.72rem; line-height: 1.2; color: var(--sd-text-muted); }
+.sd-progress__list li:not(:last-child)::after {
+  content: ''; position: absolute; top: 13px; left: calc(50% + 15px); right: calc(-50% + 15px);
+  border-top: 2px solid var(--sd-border);
+}
+.sd-progress__list li.is-done:not(:last-child)::after { border-color: var(--sd-sage); }
+.sd-progress__dot {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid var(--sd-border); background: var(--sd-white); font-weight: 700; font-size: 0.75rem;
+}
+.is-done .sd-progress__dot { background: var(--sd-sage); border-color: var(--sd-sage); color: var(--sd-white); }
+.is-current .sd-progress__dot { border-color: var(--sd-orange-strong); color: var(--sd-orange-strong); box-shadow: 0 0 0 4px var(--sd-amber-soft); }
+.is-current .sd-progress__label { color: var(--sd-espresso); font-weight: 700; }
+.is-done .sd-progress__label { color: var(--sd-text); }
+.sd-progress__stopped { margin: 0.85rem 0 0; padding: 0.5rem 0.75rem; border-radius: var(--sd-radius-sm); background: var(--sd-neutral-soft); color: var(--sd-neutral-strong); font-size: 0.88rem; font-weight: 600; text-align: center; }
+@media (max-width: 767.98px) {
+  .sd-progress__list { grid-template-columns: 1fr; gap: 0.5rem; }
+  .sd-progress__list li { flex-direction: row; text-align: left; font-size: 0.88rem; }
+  .sd-progress__list li:not(:last-child)::after { display: none; }
+}
+
+/* Small status pill (invitation status) */
+.sd-pill { display: inline-block; padding: 0.15rem 0.65rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+.sd-pill.is-amber { background: var(--sd-amber-soft); color: var(--sd-amber-strong); }
+.sd-pill.is-green { background: var(--sd-green-soft); color: var(--sd-green-strong); }
+.sd-pill.is-red { background: var(--sd-red-soft); color: var(--sd-red-strong); }
+.sd-pill.is-neutral { background: var(--sd-neutral-soft); color: var(--sd-neutral-strong); }
+
+.sd-invite-facts { margin: 0; }
+.sd-invite-facts > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0; border-bottom: 1px solid var(--sd-border); font-size: 0.9rem; }
+.sd-invite-facts > div:last-child { border-bottom: 0; }
+.sd-invite-facts dt { font-weight: 400; color: var(--sd-text-muted); }
+.sd-invite-facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+
+/* New transaction: review step */
+.sd-review__step { margin: 0 0 0.25rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sd-orange-strong); }
+.sd-review__sub { font-size: 1rem; margin: 1.25rem 0 0.5rem; }
+.sd-review__list { margin: 0; }
+.sd-review__list > div { display: grid; grid-template-columns: 180px 1fr; gap: 1rem; padding: 0.55rem 0; border-bottom: 1px solid var(--sd-border); }
+.sd-review__list dt { font-weight: 400; color: var(--sd-text-muted); }
+.sd-review__list dd { margin: 0; }
+.sd-review__actions { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: flex-end; margin-top: 1.5rem; }
+@media (max-width: 575.98px) { .sd-review__list > div { grid-template-columns: 1fr; gap: 0.15rem; } }

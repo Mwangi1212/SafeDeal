@@ -136,3 +136,13 @@
   .sd-wledger__item { grid-template-columns: auto 1fr; }
   .sd-wledger__time { grid-column: 2; }
 }
+
+/* ---- The same wallet card on the dashboard -------------------------------- */
+.sd-dash-wcard { height: auto; padding: 1.4rem 1.6rem; }
+.sd-dash-wcard__body { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; }
+.sd-dash-wcard .sd-wcard__label { margin-top: 1rem; }
+.sd-dash-wcard .sd-wcard__value { margin-bottom: 0; }
+.sd-dash-wcard__figures { display: flex; gap: 2rem; margin: 0 0 0.35rem; flex: 1; }
+.sd-dash-wcard__figures dt { font-weight: 400; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.7); }
+.sd-dash-wcard__figures dd { margin: 0.1rem 0 0; font-size: 1.15rem; font-weight: 700; color: var(--sd-white); }
+.sd-dash-wcard .sd-wcard__go { border-radius: 999px; padding-inline: 1.2rem; }

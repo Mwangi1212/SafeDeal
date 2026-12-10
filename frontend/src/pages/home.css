@@ -27,11 +27,16 @@
   font-size: 0.85rem;
   font-weight: 600;
 }
+/* Brand reveal (ring + letter animations live in landing.css) */
+.sd-home-brand { margin-bottom: 0.35rem; }
+.sd-home-brand .sd-hero-brand-word { font-size: clamp(2.4rem, 4.6vw, 3.2rem); color: var(--ink); }
+.sd-home-brand .sd-hero-brand-word .is-accent { color: var(--terracotta); }
+.sd-home-tagline { margin: 0 0 1.5rem; font-family: var(--sd-font-display); font-style: italic; font-size: clamp(1.15rem, 2vw, 1.35rem); color: var(--terracotta); }
 .sd-home-title {
   font-family: var(--sd-font-display);
-  font-size: clamp(2.5rem, 5.6vw, 4.2rem);
+  font-size: clamp(2.2rem, 4.8vw, 3.5rem);
   font-weight: 600;
-  line-height: 1.05;
+  line-height: 1.08;
   letter-spacing: -0.02em;
   color: var(--ink);
 }

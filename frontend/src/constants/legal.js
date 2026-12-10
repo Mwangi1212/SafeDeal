@@ -34,7 +34,7 @@ export const LEGAL_DOCS = {
       {
         heading: 'Creating and accepting a deal',
         body: [
-          'A buyer, a seller or an agent creates a deal with the item, description, price, who pays the fee, and how many days the seller has to dispatch (1 to 14 days). The price must be between KES 100 and KES 1,000,000, in whole shillings.',
+          'A buyer, a seller or an agent creates a deal with the item, description, price and how many days the seller has to dispatch (1 to 14 days). A buyer also gives the seller\'s name and email address, and SafeDeal emails the seller the invitation. The price must be between KES 100 and KES 1,000,000, in whole shillings.',
           'The deal is shared with a private invitation link. An agent\'s deal has two links, one for the buyer and one for the seller. The other side has 72 hours to accept or decline.',
           'Once everyone has accepted, the terms are fixed. To change them, cancel the deal and create a new one.',
         ],
@@ -46,7 +46,7 @@ export const LEGAL_DOCS = {
           'The money is held by SafeDeal. The seller can see that it is secured but cannot receive it yet.',
           'The seller must dispatch within the agreed number of days and record how it was sent. If they do not, the buyer is refunded in full automatically. The seller may also choose to refund the buyer before dispatching.',
           'After delivery, the buyer has 48 hours to inspect the item and either confirm or open a dispute. If they do neither, the payment is released to the seller.',
-          'When the buyer confirms, or the inspection time ends, the payment is released: the seller\'s SafeDeal wallet is credited with the price minus any part of the fee the seller agreed to pay. The deal is completed once the release is confirmed.',
+          'When the buyer confirms, or the inspection time ends, the payment is released: the seller\'s SafeDeal wallet is credited with the full price. The deal is completed once the release is confirmed.',
         ],
       },
       {
@@ -60,8 +60,8 @@ export const LEGAL_DOCS = {
       {
         heading: 'Fees',
         body: [
-          'SafeDeal charges a percentage of the price, shown on the deal before anyone accepts it (currently 2.5%), rounded to whole shillings. The person who creates the deal chooses whether the buyer, the seller, or both equally pay it.',
-          'If a deal is refunded, the buyer gets back everything they paid, including their share of the fee.',
+          'SafeDeal charges the buyer a small percentage of the price (currently 0.5%), rounded to whole shillings and shown on the deal before anyone accepts it. The seller is never charged the fee.',
+          'If a deal is refunded, the buyer gets back everything they paid, including the fee.',
         ],
       },
       {
