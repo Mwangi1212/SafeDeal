@@ -80,3 +80,19 @@ class GmailAPIBackendTests(SimpleTestCase):
     def test_missing_settings(self):
         with self.assertRaisesMessage(ImproperlyConfigured, "GMAIL_REFRESH_TOKEN"):
             GmailAPIBackend()
+
+
+class UpdateEnvFileTests(SimpleTestCase):
+    def test_replaces_blank_and_commented_keys_and_adds_new_ones(self):
+        import tempfile
+        from pathlib import Path
+
+        from apps.notifications.management.commands.gmail_authorize import update_env_file
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / ".env"
+            path.write_text("DJANGO_DEBUG=True\nEMAIL_BACKEND=\n# DEFAULT_FROM_EMAIL=old\nGMAIL_CLIENT_ID=abc\n")
+            update_env_file(path, {"EMAIL_BACKEND": "gmail", "DEFAULT_FROM_EMAIL": "SafeDeal <a@b.c>",
+                                   "GMAIL_REFRESH_TOKEN": "1//tok"})
+            self.assertEqual(path.read_text(), "DJANGO_DEBUG=True\nEMAIL_BACKEND=gmail\n"
+                             "DEFAULT_FROM_EMAIL=SafeDeal <a@b.c>\nGMAIL_CLIENT_ID=abc\nGMAIL_REFRESH_TOKEN=1//tok\n")

@@ -89,6 +89,14 @@ export default function UserMenu({ user, onLogout }) {
               <i className="bi bi-arrow-left-right" aria-hidden="true" />My transactions
             </Link>
           </li>
+          {user?.is_staff && (
+            <li>
+              {/* Served by Django, not React: a real page load. */}
+              <a href="/admin/" className="sd-user-menu__item">
+                <i className="bi bi-shield-lock" aria-hidden="true" />Admin
+              </a>
+            </li>
+          )}
           <li className="sd-user-menu__divider" role="separator" />
           <li>
             <button type="button" className="sd-user-menu__item sd-user-menu__logout" onClick={handleLogout} disabled={busy}>

@@ -6,9 +6,13 @@ such as Render's free plan.
     DJANGO_SUPERUSER_EMAIL, DJANGO_SUPERUSER_PASSWORD   (both required)
     DJANGO_SUPERUSER_FIRST_NAME, DJANGO_SUPERUSER_LAST_NAME   (optional)
 
-It never changes an existing account, so a password changed later in the
-app is not reset on the next deploy. Once the admin exists you can delete
-DJANGO_SUPERUSER_PASSWORD from the host's variables.
+It never changes an existing account's password, so a password changed
+later in the app is not reset on the next deploy. Once the admin exists you
+can delete DJANGO_SUPERUSER_PASSWORD from the host's variables.
+
+If the email already belongs to an ordinary account (for example you signed
+up as a buyer first), set DJANGO_SUPERUSER_PROMOTE=true: on the next start
+that account becomes an admin. Its password, role and data stay the same.
 """
 import os
 
@@ -29,8 +33,18 @@ class Command(BaseCommand):
             return
 
         User = get_user_model()
-        if User.objects.filter(email__iexact=email).exists():
-            self.stdout.write(f"ensure_superuser: {email} already exists, leaving it unchanged.")
+        existing = User.objects.filter(email__iexact=email).first()
+        if existing is not None:
+            promote = os.environ.get("DJANGO_SUPERUSER_PROMOTE", "").strip().lower() in {"1", "true", "yes", "on"}
+            if existing.is_staff and existing.is_superuser:
+                self.stdout.write(f"ensure_superuser: {email} is already an admin.")
+            elif promote:
+                existing.is_staff = existing.is_superuser = True
+                existing.save(update_fields=["is_staff", "is_superuser"])
+                self.stdout.write(self.style.SUCCESS(f"ensure_superuser: made {email} an admin."))
+            else:
+                self.stdout.write(f"ensure_superuser: {email} already exists and is not an admin. "
+                                  "Set DJANGO_SUPERUSER_PROMOTE=true to make it one.")
             return
         if not password:
             raise CommandError("DJANGO_SUPERUSER_EMAIL is set but DJANGO_SUPERUSER_PASSWORD is not.")

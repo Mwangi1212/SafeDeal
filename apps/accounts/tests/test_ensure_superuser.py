@@ -20,7 +20,7 @@ class EnsureSuperuserTests(TestCase):
         patcher = mock.patch.dict(os.environ, {}, clear=False)
         patcher.start()
         self.addCleanup(patcher.stop)
-        for key in ("DJANGO_SUPERUSER_EMAIL", "DJANGO_SUPERUSER_PASSWORD"):
+        for key in ("DJANGO_SUPERUSER_EMAIL", "DJANGO_SUPERUSER_PASSWORD", "DJANGO_SUPERUSER_PROMOTE"):
             os.environ.pop(key, None)
 
     def test_skips_without_email(self):
@@ -49,3 +49,10 @@ class EnsureSuperuserTests(TestCase):
         with self.assertRaisesMessage(CommandError, "too weak"):
             run(DJANGO_SUPERUSER_EMAIL="boss@example.com", DJANGO_SUPERUSER_PASSWORD="123")
         self.assertFalse(User.objects.exists())
+
+    def test_promote_existing_account(self):
+        User.objects.create_user("boss@example.com", "old-Password-123", first_name="A", last_name="B")
+        run(DJANGO_SUPERUSER_EMAIL="boss@example.com", DJANGO_SUPERUSER_PROMOTE="true")
+        user = User.objects.get()
+        self.assertTrue(user.is_staff and user.is_superuser)
+        self.assertTrue(user.check_password("old-Password-123"))  # password untouched

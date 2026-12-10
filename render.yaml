@@ -38,6 +38,9 @@ services:
         sync: false
       - key: DJANGO_SUPERUSER_PASSWORD
         sync: false
+      # "true" turns an existing account with that email into an admin.
+      - key: DJANGO_SUPERUSER_PROMOTE
+        sync: false
       # Email through the Gmail API. Leave all of these blank at first: emails
       # (including sign-in codes) are then written to the service's Logs tab.
       # Set EMAIL_BACKEND=apps.notifications.email_backends.GmailAPIBackend

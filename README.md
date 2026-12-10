@@ -170,13 +170,16 @@ over HTTPS instead, as a Gmail or Google Workspace account. It is set up once:
 4. On your own computer, run:
 
    ```bash
-   .venv/bin/python manage.py gmail_authorize
+   .venv/bin/python manage.py gmail_authorize --save-env
    ```
 
-   Sign in with the account SafeDeal should send from. The command prints
-   `GMAIL_REFRESH_TOKEN`, `EMAIL_BACKEND` and `DEFAULT_FROM_EMAIL` lines.
-5. Put all of them in `.env` to test locally with `sendtestemail` (step 3
-   above), then add them to the host (below).
+   A browser opens: sign in with the account SafeDeal should send from and
+   allow "Send email on your behalf". The command writes `EMAIL_BACKEND`,
+   `GMAIL_REFRESH_TOKEN` and `DEFAULT_FROM_EMAIL` into `.env` without
+   showing the token. (Without `--save-env` it prints the three lines for
+   you to copy instead.)
+5. Restart the server and test locally with `sendtestemail` (step 3 above),
+   then copy the same values from `.env` to the host (below).
 
 #### Variables to add on Render
 
@@ -551,7 +554,10 @@ closest Render region to Kenya), and connects them.
      login, created on the first start. The free plan has no shell, so
      `createsuperuser` cannot be run there. The admin account is never
      changed afterwards, so you can delete the password variable once you
-     have signed in.
+     have signed in. If that email already has an ordinary account (you
+     signed up as a buyer, say), also set `DJANGO_SUPERUSER_PROMOTE=true`:
+     on the next start that account becomes an admin, keeping its password.
+     Admins see an **Admin** link in the profile menu.
    - Leave all the others **blank** for now. `SITE_URL` and the allowed host
      default to `https://<service>.onrender.com`. With `EMAIL_BACKEND` blank,
      emails (including sign-in codes) appear in the service's **Logs** tab.
@@ -579,7 +585,7 @@ payments on Render, add the `MPESA_*` variables from `.env.production.example`.
 .venv/bin/python manage.py test
 ```
 
-The suite (232 tests) covers sign-in, roles, the deal rules and deadlines,
+The suite (234 tests) covers sign-in, roles, the deal rules and deadlines,
 seller invitations (only the invited email can accept, once, before
 expiry; decline; expiry), cancellation emails without duplicates, the fee,
 M-Pesa payments and withdrawals, the ledger always balancing, share links,
