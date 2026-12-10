@@ -66,6 +66,11 @@ class User(AbstractUser):
     # they share so buyers can start a protected deal with them. Created the
     # first time they open "Share my link" (apps/transactions/sharing.py).
     share_code = models.CharField(max_length=12, unique=True, null=True, blank=True, editable=False)
+    # Who invited this person, if they signed up from someone's invite link
+    # (/join/<code>). Used to show each user how many friends joined.
+    referred_by = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="referrals", editable=False,
+    )
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["first_name", "last_name"]

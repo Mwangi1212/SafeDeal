@@ -31,6 +31,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from . import google, otp, services
+from .models import User
 from .serializers import (
     CodeSerializer,
     GoogleCredentialSerializer,
@@ -131,6 +132,11 @@ class RegisterView(AnonymousAuthView):
             phone_number=data["phone_number"],
             role=data["role"],
         )
+        if data.get("referral_code"):
+            # Who invited them. An unknown code is simply ignored.
+            inviter = User.objects.filter(share_code=data["referral_code"], is_active=True).first()
+            if inviter:
+                User.objects.filter(pk=user.pk).update(referred_by=inviter)
         try:
             otp.issue_code(user, otp.Purpose.VERIFY_EMAIL)
         except otp.CodeError as error:

@@ -1,24 +1,145 @@
-/* ---- Wallet page (WalletPage.jsx) ----------------------------------------- */
-.sd-wallet-main { border-left: 4px solid var(--sd-green); }
-.sd-wallet-main__value { font-size: 2.4rem; font-weight: 800; color: var(--sd-espresso); margin: 0 0 0.25rem; letter-spacing: -0.02em; }
+/* ---- Wallet page (WalletPage.jsx) -----------------------------------------
+ * Tones (one per money bucket): orange = available, sage = protected,
+ * gold = held for you, plum = pending release, clay = refunds / failures,
+ * cocoa = withdrawing and fees. Colours come from theme.css and polish.css.
+ */
+/* ---- The wallet card ------------------------------------------------------- */
+.sd-wcard {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  height: 100%;
+  padding: 1.6rem 1.6rem 1.4rem;
+  border-radius: var(--sd-radius-lg);
+  background: var(--sd-grad-brand);
+  color: var(--sd-white);
+  box-shadow: var(--sd-shadow-lg);
+}
+.sd-wcard__orb { position: absolute; z-index: -1; border-radius: 50%; filter: blur(2px); }
+.sd-wcard__orb--1 {
+  width: 320px; height: 320px; right: -110px; top: -130px;
+  background: radial-gradient(circle, rgba(217, 164, 65, 0.55), transparent 68%);
+  animation: sd-orb 9s ease-in-out infinite alternate;
+}
+.sd-wcard__orb--2 {
+  width: 260px; height: 260px; left: -90px; bottom: -140px;
+  background: radial-gradient(circle, rgba(232, 149, 106, 0.45), transparent 70%);
+  animation: sd-orb 11s ease-in-out infinite alternate-reverse;
+}
+.sd-wcard__top { display: flex; justify-content: space-between; align-items: center; }
+.sd-wcard__brand { font-weight: 700; letter-spacing: 0.02em; display: inline-flex; gap: 0.45rem; align-items: center; }
+.sd-wcard__brand i { color: var(--sd-gold); }
+.sd-wcard__chip {
+  width: 42px; height: 30px; border-radius: 7px;
+  background: linear-gradient(135deg, #F2D58B 0%, #C99A3B 60%, #F2D58B 100%);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+.sd-wcard__label { margin: 1.4rem 0 0; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); }
+.sd-wcard__value { margin: 0.15rem 0 0.6rem; font-size: clamp(2.2rem, 4vw, 2.9rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+.sd-wcard__meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; font-size: 0.85rem; color: rgba(255, 255, 255, 0.8); letter-spacing: 0.04em; }
+.sd-wcard__withdraw {
+  margin-top: 1.25rem;
+  padding: 1rem;
+  border-radius: var(--sd-radius);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(6px);
+}
+.sd-wcard__row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.sd-wcard__row .form-control { flex: 1 1 140px; border: 0; }
+.sd-wcard__ghost { color: var(--sd-white); border: 1px solid rgba(255, 255, 255, 0.45); }
+.sd-wcard__ghost:hover { background: rgba(255, 255, 255, 0.12); color: var(--sd-white); }
+.sd-wcard__go { background: var(--sd-white); color: var(--sd-orange-deep); font-weight: 700; }
+.sd-wcard__go:hover { background: var(--sd-gold-soft); color: var(--sd-orange-deep); transform: translateY(-1px); }
+.sd-wcard__note { margin: 0.5rem 0 0; font-size: 0.78rem; color: rgba(255, 255, 255, 0.75); }
+.sd-wcard__note a { color: var(--sd-white); }
+.sd-wcard__error { margin: 0 0 0.5rem; padding: 0.4rem 0.6rem; border-radius: var(--sd-radius-sm); background: rgba(255, 255, 255, 0.92); color: var(--sd-red-strong); font-size: 0.85rem; }
 
-.sd-balance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.75rem; height: 100%; }
-.sd-balance { padding: 1rem 1.1rem; border-top: 3px solid var(--sd-border-strong); }
-.sd-balance.is-green { border-top-color: var(--sd-green); }
-.sd-balance.is-amber { border-top-color: var(--sd-amber); }
-.sd-balance__label { margin: 0; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--sd-text-muted); }
-.sd-balance__value { margin: 0.25rem 0; font-size: 1.35rem; font-weight: 700; color: var(--sd-espresso); }
-.sd-balance__hint { margin: 0; font-size: 0.8rem; color: var(--sd-text-muted); }
+/* ---- Where your money is ----------------------------------------------------- */
+.sd-moneymap { height: 100%; display: flex; flex-direction: column; justify-content: center; }
+.sd-moneymap__bar { height: 26px !important; }
+.sd-moneymap__total { font-size: 1.4rem; font-weight: 800; color: var(--sd-espresso); }
+.sd-moneymap__total small { font-size: 0.8rem; font-weight: 500; color: var(--sd-text-muted); }
+.sd-moneymap__bar { display: flex; gap: 4px; height: 22px; margin: 1.1rem 0 0.9rem; }
+.sd-moneymap__bar span {
+  min-width: 10px; border-radius: 999px; background: var(--tone-grad);
+  transform-origin: left; animation: sd-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes sd-grow { from { transform: scaleX(0); } }
+.sd-moneymap__legend { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; font-size: 0.88rem; color: var(--sd-text); }
+.sd-moneymap__legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.sd-moneymap__dot { width: 12px; height: 12px; border-radius: 4px; background: var(--tone-grad); }
+.sd-moneymap__rule { margin: 1.1rem 0 0; padding: 0.65rem 0.85rem; border-radius: var(--sd-radius-sm); background: var(--sd-gold-soft); color: var(--sd-gold-strong); font-size: 0.85rem; }
 
-.sd-withdraw { margin-top: 0.5rem; }
+/* ---- Buckets ------------------------------------------------------------------ */
+.sd-buckets { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.85rem; }
+.sd-bucket {
+  display: flex; flex-direction: column; gap: 0.75rem; align-items: flex-start;
+  padding: 1.1rem;
+  border-radius: var(--sd-radius);
+  background: linear-gradient(160deg, var(--sd-white) 30%, var(--tone-soft) 100%);
+  border: 1px solid color-mix(in srgb, var(--tone) 22%, transparent);
+  box-shadow: var(--sd-shadow-sm);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.sd-bucket:hover { transform: translateY(-3px); box-shadow: 0 14px 28px color-mix(in srgb, var(--tone) 22%, transparent); }
+.sd-bucket__icon {
+  display: grid; place-items: center; flex: none;
+  width: 44px; height: 44px; border-radius: 12px;
+  background: var(--tone-grad); color: var(--sd-white); font-size: 1.2rem;
+  box-shadow: 0 8px 16px color-mix(in srgb, var(--tone) 35%, transparent);
+}
+.sd-bucket__label { margin: 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tone-strong); }
+.sd-bucket__value { margin: 0.15rem 0 0.2rem; font-size: 1.35rem; font-weight: 800; color: var(--sd-espresso); white-space: nowrap; }
+.sd-bucket__hint { margin: 0; font-size: 0.8rem; color: var(--sd-text-muted); line-height: 1.4; }
 
-.sd-wallet-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.75rem 1.5rem; margin: 0; }
-.sd-wallet-totals dt { font-weight: 400; font-size: 0.85rem; color: var(--sd-text-muted); }
-.sd-wallet-totals dd { margin: 0.15rem 0 0; font-weight: 600; color: var(--sd-espresso); }
+/* ---- Totals --------------------------------------------------------------------- */
+.sd-wtotals { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.85rem; }
+.sd-wtotal {
+  position: relative; overflow: hidden;
+  padding: 1rem 1.1rem;
+  border-radius: var(--sd-radius);
+  background: var(--sd-white);
+  border: 1px solid var(--sd-border);
+}
+.sd-wtotal::after {
+  content: ''; position: absolute; right: -24px; bottom: -24px; width: 80px; height: 80px; border-radius: 50%;
+  background: var(--tone-soft);
+}
+.sd-wtotal__icon { color: var(--tone); font-size: 1.2rem; }
+.sd-wtotal__label { margin: 0.35rem 0 0; font-size: 0.8rem; color: var(--sd-text-muted); }
+.sd-wtotal__value { margin: 0.1rem 0 0; font-size: 1.2rem; font-weight: 800; color: var(--sd-espresso); position: relative; z-index: 1; }
+.sd-wtotal__sub { margin: 0; font-size: 0.8rem; color: rgba(255, 255, 255, 0.85); }
+.sd-wtotal.is-featured { background: var(--sd-grad-sage); border: 0; color: var(--sd-white); box-shadow: 0 12px 26px rgba(74, 94, 71, 0.3); }
+.sd-wtotal.is-featured .sd-wtotal__icon,
+.sd-wtotal.is-featured .sd-wtotal__label,
+.sd-wtotal.is-featured .sd-wtotal__value { color: var(--sd-white); }
+.sd-wtotal.is-featured .sd-wtotal__value { font-size: 1.8rem; }
+.sd-wtotal.is-featured::after { background: rgba(255, 255, 255, 0.12); }
 
-/* How one ledger journal changed the user's buckets */
-.sd-ledger-changes { list-style: none; padding: 0; margin: 0.4rem 0 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
-.sd-ledger-changes li { font-size: 0.78rem; font-weight: 600; padding: 0.1rem 0.55rem; border-radius: 999px; }
+/* ---- History -------------------------------------------------------------------- */
+.sd-wledger { margin-bottom: 1.1rem; }
+.sd-wledger__day { margin: 0 0 0.45rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sd-text-muted); }
+.sd-wledger__list { list-style: none; margin: 0; padding: 0.25rem 1.25rem; }
+.sd-wledger__item { display: grid; grid-template-columns: auto 1fr auto; gap: 0.9rem; padding: 0.95rem 0; border-bottom: 1px solid var(--sd-border); }
+.sd-wledger__item:last-child { border-bottom: 0; }
+.sd-wledger__icon {
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
+  background: var(--tone-grad); color: var(--sd-white);
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--tone) 30%, transparent);
+}
+.sd-wledger__body { min-width: 0; }
+.sd-wledger__title { margin: 0; font-weight: 700; color: var(--sd-espresso); }
+.sd-wledger__deal { margin: 0.1rem 0 0; display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; font-size: 0.88rem; }
+.sd-wledger__memo { margin: 0.25rem 0 0; font-size: 0.86rem; color: var(--sd-text-muted); overflow-wrap: anywhere; }
+.sd-wledger__time { font-size: 0.82rem; color: var(--sd-text-muted); white-space: nowrap; }
+
+.sd-ledger-changes { list-style: none; padding: 0; margin: 0.45rem 0 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.sd-ledger-changes li { font-size: 0.78rem; font-weight: 700; padding: 0.15rem 0.6rem; border-radius: 999px; }
 .sd-ledger-changes .is-in { background: var(--sd-green-soft); color: var(--sd-green-strong); }
-.sd-ledger-changes .is-out { background: var(--sd-neutral-soft); color: var(--sd-neutral-strong); }
-.sd-history__icon--amber { background: var(--sd-amber-soft, #FBF0DC); color: var(--sd-amber-strong); }
+.sd-ledger-changes .is-out { background: var(--sd-red-soft); color: var(--sd-red-strong); }
+
+@media (max-width: 575.98px) {
+  .sd-wledger__item { grid-template-columns: auto 1fr; }
+  .sd-wledger__time { grid-column: 2; }
+}

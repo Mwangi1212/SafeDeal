@@ -21,7 +21,7 @@ class ShareLinkTests(DealTestCase):
         self.assertIn(f"/pay/{first['code']}", first["url"])
         self.assertEqual(self.my_link(self.seller).json()["code"], first["code"])
         self.assertEqual(self.my_link(self.make_user("agent")).status_code, 200)
-        self.assertEqual(self.my_link(self.buyer).status_code, 403)  # buyers don't need one
+        self.assertEqual(first["kind"], "deal")
 
     def test_public_page_shows_name_but_nothing_private(self):
         res = APIClient().get(f"/api/share/{self.code(self.seller)}/")
@@ -79,3 +79,42 @@ class ShareLinkTests(DealTestCase):
 
         title, _ = link_preview(RequestFactory().get(f"/pay/{self.code(self.seller)}"))
         self.assertEqual(title, f"Deal safely with {self.seller.get_full_name()} · SafeDeal")
+
+
+class InviteLinkTests(DealTestCase):
+    """Buyers share an invite link (/join/<code>) with friends."""
+
+    def test_buyer_gets_an_invite_link(self):
+        data = self.client_for(self.buyer).get("/api/share/me/").json()
+        self.assertEqual(data["kind"], "invite")
+        self.assertIn(f"/join/{data['code']}", data["url"])
+        self.assertEqual(data["friends_joined"], 0)
+        public = APIClient().get(f"/api/share/{data['code']}/").json()
+        self.assertEqual((public["kind"], public["profile"]["name"]), ("invite", self.buyer.get_full_name()))
+
+    def test_buyers_link_cannot_start_a_deal(self):
+        code = self.client_for(self.buyer).get("/api/share/me/").json()["code"]
+        res = self.client_for(self.make_user("buyer")).post(f"/api/share/{code}/deals/", DEAL, format="json")
+        self.assertEqual(res.status_code, 404)
+
+    def test_signing_up_from_a_link_counts_as_a_referral(self):
+        from django.core import mail
+
+        code = self.client_for(self.buyer).get("/api/share/me/").json()["code"]
+        res = APIClient().post("/api/auth/register/", {
+            "first_name": "Faith", "last_name": "Wambui", "email": "faith@example.com",
+            "phone_number": "0711222999", "role": "buyer", "password": "Strong-Pass-12345",
+            "password_confirm": "Strong-Pass-12345", "referral_code": code,
+        }, format="json")
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(self.client_for(self.buyer).get("/api/share/me/").json()["friends_joined"], 1)
+
+    def test_join_link_preview(self):
+        from django.test import RequestFactory
+
+        from config.views import link_preview
+
+        code = self.client_for(self.buyer).get("/api/share/me/").json()["code"]
+        title, _ = link_preview(RequestFactory().get(f"/join/{code}"))
+        self.assertEqual(title, f"{self.buyer.get_full_name()} invited you to SafeDeal")

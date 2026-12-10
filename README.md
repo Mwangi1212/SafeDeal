@@ -312,8 +312,12 @@ and that starts a protected deal:
 - **Agent's link:** the buyer is already on the deal; the agent sends the
   seller their invitation link from the deal page.
 
-Buyers don't need a link: they can sign up and create deals themselves.
-Code: `apps/transactions/sharing.py`.
+Buyers don't need a link to buy: they can sign up and create deals
+themselves. Instead, **buyers (and accounts without a role) get an invite
+link**, `/join/<code>`, on the same page: a "your friend invited you to
+SafeDeal" page that leads to a free sign-up. Whoever signs up through any
+personal link is recorded as invited by its owner (`User.referred_by`), and
+"Share my link" shows how many friends joined. Code: `apps/transactions/sharing.py`.
 
 ## Wallet and ledger
 

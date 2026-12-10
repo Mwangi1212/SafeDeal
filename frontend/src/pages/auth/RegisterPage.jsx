@@ -10,6 +10,7 @@ import StepIndicator, { SIGNUP_STEPS } from '../../components/forms/StepIndicato
 import SubmitButton from '../../components/forms/SubmitButton.jsx'
 import AuthLayout from '../../components/layout/AuthLayout.jsx'
 import { ROLES } from '../../constants/roles.js'
+import { rememberedReferral } from '../../utils/referral.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import useForm from '../../hooks/useForm.js'
 import usePageTitle from '../../hooks/usePageTitle.js'
@@ -72,7 +73,10 @@ export default function RegisterPage() {
   })
 
   const onSubmit = form.submit(async (data) => {
-    await register(data) // account created; a code has been emailed
+    // Who invited them: ?ref= in the address, or the invite/deal link they
+    // opened earlier in this visit (remembered by utils/referral.js).
+    const referralCode = params.get('ref') || rememberedReferral()
+    await register(referralCode ? { ...data, referral_code: referralCode } : data) // a code has been emailed
     navigate('/verify', { state: { from: location.state?.from } })
   })
 

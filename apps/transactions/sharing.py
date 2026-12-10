@@ -14,7 +14,10 @@ buying and the price. That starts a protected deal:
   agent's link   the agent arranged it and the buyer has already joined; the
                  agent then sends the seller their invitation link as usual.
 
-Buyers don't need a link at all: they can also create deals themselves.
+Buyers (and anyone without a role yet) get an invite link instead,
+/join/<code>: a friendly "X invited you to SafeDeal" page that leads to
+sign-up. Both kinds of link record who invited a new user (referred_by), so
+everyone can see how many friends joined through them.
 """
 import secrets
 
@@ -36,7 +39,14 @@ SHARING_ROLES = (User.Role.SELLER, User.Role.AGENT)
 
 
 def can_share(user):
-    return user.role in SHARING_ROLES
+    """Everyone has a link; this says whether it's a deal link."""
+    return True
+
+
+def link_kind(user):
+    """"deal" for sellers and agents (buyers start deals from it), "invite"
+    for everyone else (friends sign up from it)."""
+    return "deal" if user.role in SHARING_ROLES else "invite"
 
 
 def share_code(user):
@@ -56,24 +66,28 @@ def share_code(user):
 
 
 def share_url(user):
-    return f"{settings.SITE_URL}/pay/{share_code(user)}"
+    path = "pay" if link_kind(user) == "deal" else "join"
+    return f"{settings.SITE_URL}/{path}/{share_code(user)}"
 
 
-def owner_of(code):
-    """The active seller or agent a personal link belongs to, or None."""
-    return User.objects.filter(share_code=code, is_active=True, role__in=SHARING_ROLES).first()
+def owner_of(code, deal_links_only=True):
+    """The active user a link belongs to, or None. Deal links (/pay) belong
+    to sellers and agents only; invite links (/join) to anyone."""
+    users = User.objects.filter(share_code=code, is_active=True)
+    if deal_links_only:
+        users = users.filter(role__in=SHARING_ROLES)
+    return users.first()
 
 
 def public_profile(owner):
     """What anyone opening the link sees: name, role and a count of deals
     completed through SafeDeal. Never email, phone or anything private."""
-    completed = Transaction.objects.filter(status="completed").filter(
-        **({"seller": owner} if owner.role == User.Role.SELLER else {"created_by": owner}),
-    ).count()
+    who = {"seller": {"seller": owner}, "agent": {"created_by": owner}}.get(owner.role, {"buyer": owner})
+    completed = Transaction.objects.filter(status="completed", **who).count()
     return {
         "name": owner.get_full_name() or "SafeDeal user",
         "role": owner.role,
-        "role_label": "Seller" if owner.role == User.Role.SELLER else "Agent",
+        "role_label": {"seller": "Seller", "agent": "Agent", "buyer": "Buyer"}.get(owner.role, "Member"),
         "member_since": owner.date_joined.date(),
         "completed_deals": completed,
     }
@@ -121,3 +135,7 @@ def start_deal(buyer, owner, **terms):
 def is_invited_seller(user, deal):
     """True for the seller a link-started deal was sent to, until they answer."""
     return deal.invited_user_id == user.pk and deal.seller_id is None and deal.invited_side == Side.SELLER
+
+
+def referral_count(user):
+    return User.objects.filter(referred_by=user).count()

@@ -28,8 +28,11 @@ import HowItWorksPage from './pages/HowItWorksPage.jsx'
 import InvitePage from './pages/InvitePage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import PayLinkPage from './pages/PayLinkPage.jsx'
+import JoinPage from './pages/JoinPage.jsx'
 import LegalPage from './pages/LegalPage.jsx'
 import RoleServicesPage from './pages/RoleServicesPage.jsx'
+// Visual layer: loaded after every page's own styles so it can refine them.
+import './styles/polish.css'
 
 export default function App() {
   return (
@@ -52,6 +55,8 @@ export default function App() {
         <Route path="deal/:token" element={<InvitePage />} />
         {/* A seller's or agent's personal link: buyers start a deal from it */}
         <Route path="pay/:code" element={<PayLinkPage />} />
+        {/* A member's invite link, shared with friends */}
+        <Route path="join/:code" element={<JoinPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
 

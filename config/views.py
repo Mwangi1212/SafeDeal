@@ -51,6 +51,17 @@ def link_preview(request):
                 f"Start a protected deal with {name}. You pay by M-Pesa and SafeDeal holds the money "
                 "until you confirm you received the item."
             )
+    if len(parts) == 2 and parts[0] == "join":
+        from apps.transactions.sharing import owner_of
+
+        owner = owner_of(parts[1], deal_links_only=False)
+        if owner:
+            name = owner.get_full_name() or "A friend"
+            title = f"{name} invited you to SafeDeal"
+            description = (
+                "Buy and sell online without the fear of being scammed. Pay by M-Pesa; SafeDeal holds "
+                "the money until the item is delivered. Join free."
+            )
     return title, description
 
 

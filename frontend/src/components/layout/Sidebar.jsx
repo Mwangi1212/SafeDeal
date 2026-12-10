@@ -16,7 +16,7 @@ const NAV = [
     heading: 'Transactions',
     items: [
       { to: '/transactions/new', icon: 'plus-circle', label: 'New transaction' },
-      { to: '/share', icon: 'share', label: 'Share my link', roles: ['seller', 'agent'] },
+      { to: '/share', icon: 'share', label: 'Share my link' },
       { to: '/transactions', icon: 'arrow-left-right', label: 'My transactions', end: true },
       { to: '/disputes', icon: 'exclamation-octagon', label: 'Disputes' },
       { to: '/history', icon: 'clock-history', label: 'History' },

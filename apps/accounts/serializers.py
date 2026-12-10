@@ -65,6 +65,8 @@ class RegisterSerializer(serializers.Serializer):
     })
     password = serializers.CharField(write_only=True, trim_whitespace=False)
     password_confirm = serializers.CharField(write_only=True, trim_whitespace=False)
+    # The code from an invite or deal link the person arrived through (optional).
+    referral_code = serializers.CharField(max_length=12, required=False, allow_blank=True)
 
     def validate_phone_number(self, value):
         return clean_phone(value)

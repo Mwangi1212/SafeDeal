@@ -11,6 +11,7 @@ import { LoadingRegion, SkeletonText } from '../components/ui/Skeleton.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import usePageTitle from '../hooks/usePageTitle.js'
 import { formatDate } from '../utils/format.js'
+import { rememberReferral } from '../utils/referral.js'
 import '../components/transactions/transactions.css'
 
 /**
@@ -30,6 +31,8 @@ export default function PayLinkPage() {
   const [notFound, setNotFound] = useState(false)
   const [error, setError] = useState('')
   usePageTitle(link ? `Deal safely with ${link.profile.name}` : 'SafeDeal link')
+
+  useEffect(() => { rememberReferral(code) }, [code])
 
   useEffect(() => {
     if (status === 'loading') return
@@ -100,7 +103,7 @@ export default function PayLinkPage() {
           <h2 className="sd-panel-title">How buying through SafeDeal works</h2>
           {how}
           <div className="sd-invite__actions">
-            <Link to="/register?role=buyer" state={{ from: pathname }} className="btn btn-primary">Create a free buyer account</Link>
+            <Link to={`/register?role=buyer&ref=${code}`} state={{ from: pathname }} className="btn btn-primary">Create a free buyer account</Link>
             <Link to="/login" state={{ from: pathname }} className="btn btn-outline-primary">Log in</Link>
           </div>
           <p className="small text-secondary mt-2 mb-0">You&apos;ll come straight back here to start the deal.</p>

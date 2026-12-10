@@ -1,0 +1,65 @@
+/* ---- Share my link (ShareLinkPage.jsx) ------------------------------------- */
+.sd-share-hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border-radius: var(--sd-radius-lg);
+  background: var(--sd-grad-brand);
+  color: var(--sd-white);
+  box-shadow: var(--sd-shadow-lg);
+}
+.sd-share-hero__orb {
+  position: absolute; z-index: -1; right: -120px; top: -160px;
+  width: 420px; height: 420px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(217, 164, 65, 0.5), transparent 68%);
+  animation: sd-orb 10s ease-in-out infinite alternate;
+}
+.sd-share-hero__eyebrow { margin: 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sd-gold); display: flex; gap: 0.4rem; align-items: center; }
+.sd-share-hero h2 { color: var(--sd-white); font-size: clamp(1.4rem, 3vw, 2rem); font-weight: 800; margin: 0.4rem 0; }
+.sd-share-hero__text { color: rgba(255, 255, 255, 0.82); max-width: 640px; margin: 0 0 1.25rem; }
+.sd-share-hero__link {
+  display: flex; align-items: center; gap: 0.5rem;
+  max-width: 640px;
+  padding: 0.35rem 0.35rem 0.35rem 1rem;
+  border-radius: 999px;
+  background: var(--sd-white);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.2);
+}
+.sd-share-hero__link i { color: var(--sd-orange-strong); font-size: 1.2rem; }
+.sd-share-hero__link input {
+  flex: 1; min-width: 0; border: 0; outline: none; background: transparent;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9rem; color: var(--sd-espresso);
+}
+.sd-share-hero__link button {
+  border: 0; border-radius: 999px; padding: 0.55rem 1.2rem;
+  background: var(--sd-grad-sunset); color: var(--sd-white); font-weight: 700;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.sd-share-hero__link button:hover { transform: translateY(-1px); box-shadow: var(--sd-glow-orange); }
+.sd-share-hero__preview { display: inline-flex; gap: 0.4rem; margin-top: 0.9rem; color: rgba(255, 255, 255, 0.85); font-size: 0.88rem; }
+.sd-share-hero__preview:hover { color: var(--sd-white); }
+
+.sd-share-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
+.sd-share-stat {
+  padding: 1.1rem;
+  border-radius: var(--sd-radius);
+  background: linear-gradient(160deg, var(--sd-white) 30%, var(--tone-soft) 100%);
+  border: 1px solid color-mix(in srgb, var(--tone) 22%, transparent);
+}
+.sd-share-stat__icon {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
+  background: var(--tone-grad); color: var(--sd-white);
+}
+.sd-share-stat__value { margin: 0.6rem 0 0; font-size: 1.9rem; font-weight: 800; color: var(--sd-espresso); line-height: 1; }
+.sd-share-stat__label { margin: 0.25rem 0 0; font-size: 0.82rem; color: var(--tone-strong); font-weight: 600; }
+
+.sd-share-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.85rem; }
+.sd-share-steps li { display: grid; grid-template-columns: auto auto 1fr; gap: 0.65rem; align-items: start; color: var(--sd-text); font-size: 0.92rem; }
+.sd-share-steps__num {
+  display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--sd-grad-sunset); color: var(--sd-white); font-size: 0.75rem; font-weight: 800;
+}
+.sd-share-steps li > i { color: var(--sd-orange-strong); margin-top: 0.1rem; }
+
+.sd-share-tip { margin: 0; padding: 0.85rem 1rem; border-radius: var(--sd-radius); background: var(--sd-gold-soft); color: var(--sd-gold-strong); font-size: 0.9rem; }

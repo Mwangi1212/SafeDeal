@@ -254,17 +254,17 @@ class InvitationDeclineView(APIView):
 
 class MyShareLinkView(APIView):
     def get(self, request):
-        if not sharing.can_share(request.user):
-            return Response({"detail": "Personal links are for sellers and agents."}, status=status.HTTP_403_FORBIDDEN)
         return Response({
+            "kind": sharing.link_kind(request.user),
             "url": sharing.share_url(request.user),
             "code": sharing.share_code(request.user),
             "profile": sharing.public_profile(request.user),
+            "friends_joined": sharing.referral_count(request.user),
         })
 
 
-def link_owner(code):
-    owner = sharing.owner_of(code)
+def link_owner(code, deal_links_only=True):
+    owner = sharing.owner_of(code, deal_links_only)
     if owner is None:
         from django.http import Http404
 
@@ -278,8 +278,8 @@ class ShareLinkView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request, code):
-        owner = link_owner(code)
-        data = {"profile": sharing.public_profile(owner)}
+        owner = link_owner(code, deal_links_only=False)
+        data = {"kind": sharing.link_kind(owner), "profile": sharing.public_profile(owner)}
         if request.user.is_authenticated:
             data["blocked_reason"] = sharing.check_can_start(request.user, owner)
         return Response(data)

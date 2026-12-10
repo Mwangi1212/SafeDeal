@@ -1,0 +1,198 @@
+/*
+ * SafeDeal visual layer: gradients, depth and motion on top of theme.css.
+ *
+ * Loaded last (App.jsx), so it refines the component styles without
+ * changing their structure. Colours stay in the brand family (espresso,
+ * cocoa, burnt orange, beige, sage) with a few warm accents for variety.
+ * Every animation stops for people who ask for reduced motion (theme.css).
+ */
+:root {
+  /* Extra accents, used for wallet buckets, charts and highlights. */
+  --sd-gold: #D9A441;
+  --sd-gold-soft: #FBF1DC;
+  --sd-gold-strong: #7F5A12;
+  --sd-plum: #8E4E6B;
+  --sd-plum-soft: #F6E8EE;
+  --sd-plum-strong: #75405A;
+  --sd-clay: #C9573C;
+
+  --sd-grad-brand: linear-gradient(135deg, #3B271E 0%, #5E3C2D 45%, #A9572F 100%);
+  --sd-grad-sunset: linear-gradient(135deg, #C76B3D 0%, #D9A441 100%);
+  --sd-grad-orange: linear-gradient(135deg, #B9643A 0%, #94492A 100%);
+  --sd-grad-sage: linear-gradient(135deg, #7E9779 0%, #4A5E47 100%);
+  --sd-grad-gold: linear-gradient(135deg, #E3B45C 0%, #B07D1F 100%);
+  --sd-grad-plum: linear-gradient(135deg, #A86385 0%, #6E3A54 100%);
+  --sd-grad-cocoa: linear-gradient(135deg, #9A6A50 0%, #5C4033 100%);
+  --sd-radius: 14px;
+  --sd-radius-lg: 22px;
+  --sd-shadow: 0 10px 30px rgba(73, 49, 38, 0.10);
+  --sd-shadow-lg: 0 24px 60px rgba(73, 49, 38, 0.18);
+  --sd-glow-orange: 0 10px 28px rgba(169, 87, 47, 0.35);
+}
+
+/* ---- Buttons: gradient primary with a soft glow --------------------------- */
+.btn-primary {
+  background-image: var(--sd-grad-orange);
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(169, 87, 47, 0.25);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: var(--sd-glow-orange); filter: saturate(1.1); }
+.btn-primary:active { transform: translateY(0); }
+.btn-success {
+  background-image: var(--sd-grad-sage);
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(74, 94, 71, 0.25);
+}
+.btn-success:hover { filter: brightness(1.05); box-shadow: 0 10px 24px rgba(74, 94, 71, 0.3); }
+
+/* ---- Cards: rounder, warmer, lift when they are links ---------------------- */
+.sd-card { border-radius: var(--sd-radius); border-color: rgba(229, 217, 205, 0.9); }
+a.sd-card, .sd-deal-row { transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
+a.sd-card:hover, .sd-deal-row:hover { transform: translateY(-2px); box-shadow: var(--sd-shadow); }
+
+/* ---- Signed-in app shell ---------------------------------------------------- */
+.sd-app {
+  background:
+    radial-gradient(900px 500px at 100% -10%, rgba(217, 164, 65, 0.18), transparent 60%),
+    radial-gradient(700px 500px at 0% 110%, rgba(100, 123, 96, 0.16), transparent 60%),
+    linear-gradient(180deg, #F3E9DD 0%, #EFE2D3 100%);
+  background-attachment: fixed;
+}
+.sd-sidebar {
+  background:
+    radial-gradient(400px 300px at 0% 0%, rgba(199, 107, 61, 0.22), transparent 70%),
+    linear-gradient(180deg, #3E2A20 0%, #2F1F18 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.04);
+}
+.sd-sidebar-link { transition: background-color 0.18s, color 0.18s, transform 0.18s; }
+.sd-sidebar-link:hover { background: rgba(255, 255, 255, 0.07); transform: translateX(3px); }
+.sd-sidebar-link.active {
+  background: var(--sd-grad-sunset);
+  box-shadow: 0 8px 22px rgba(199, 107, 61, 0.35);
+  color: var(--sd-white);
+}
+.sd-sidebar-link.active i { color: var(--sd-white); }
+.sd-sidebar-link:not(.active) i { color: var(--sd-orange-light); opacity: 0.85; }
+.sd-sidebar-count { background: var(--sd-grad-sunset); }
+
+.sd-topbar {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: saturate(1.4) blur(12px);
+  -webkit-backdrop-filter: saturate(1.4) blur(12px);
+  border-bottom-color: rgba(229, 217, 205, 0.7);
+}
+.sd-avatar { background: var(--sd-grad-brand); box-shadow: 0 4px 12px rgba(73, 49, 38, 0.25); }
+
+.sd-page-header h1 {
+  background: linear-gradient(90deg, #3B271E 0%, #80543D 55%, #A9572F 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Pages and panels slide in gently when a page opens. */
+.sd-app-main > * { animation: sd-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sd-app-main > *:nth-child(2) { animation-delay: 0.05s; }
+.sd-app-main > *:nth-child(3) { animation-delay: 0.1s; }
+.sd-app-main > *:nth-child(4) { animation-delay: 0.15s; }
+@keyframes sd-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* ---- Dashboard tiles: a coloured accent per tile ------------------------------ */
+.sd-summary { position: relative; overflow: hidden; transition: transform 0.18s ease, box-shadow 0.18s ease; }
+.sd-summary:hover { transform: translateY(-3px); box-shadow: var(--sd-shadow); }
+.sd-summary::after {
+  content: '';
+  position: absolute;
+  inset: auto -30px -40px auto;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: var(--sd-tile-glow, rgba(199, 107, 61, 0.12));
+}
+.sd-summary .sd-icon-tile { background: var(--sd-grad-cocoa); color: var(--sd-white); box-shadow: 0 6px 16px rgba(92, 64, 51, 0.3); }
+.sd-summary .sd-icon-tile.is-amber { background: var(--sd-grad-gold); }
+.sd-summary .sd-icon-tile.is-green { background: var(--sd-grad-sage); }
+.sd-summary .sd-icon-tile.is-red { background: linear-gradient(135deg, #D06A5C 0%, #9A3B32 100%); }
+.sd-summary:has(.is-amber) { --sd-tile-glow: rgba(217, 164, 65, 0.16); }
+.sd-summary:has(.is-green) { --sd-tile-glow: rgba(100, 123, 96, 0.16); }
+.sd-summary:has(.is-red) { --sd-tile-glow: rgba(181, 71, 58, 0.12); }
+
+/* Dashboard wallet strip: a small version of the wallet card */
+.sd-dash-wallet {
+  background: var(--sd-grad-brand);
+  border: 0;
+  color: var(--sd-white);
+  box-shadow: var(--sd-shadow);
+  position: relative;
+  overflow: hidden;
+}
+.sd-dash-wallet::before {
+  content: '';
+  position: absolute;
+  right: -60px;
+  top: -80px;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(217, 164, 65, 0.45), transparent 70%);
+}
+.sd-dash-wallet .sd-panel-title, .sd-dash-wallet__figures dd { color: var(--sd-white); position: relative; }
+.sd-dash-wallet__figures dt { color: rgba(255, 255, 255, 0.75); }
+.sd-dash-wallet .btn-outline-primary {
+  --bs-btn-color: var(--sd-white);
+  --bs-btn-border-color: rgba(255, 255, 255, 0.5);
+  --bs-btn-hover-bg: rgba(255, 255, 255, 0.15);
+  --bs-btn-hover-border-color: var(--sd-white);
+  position: relative;
+}
+
+/* ---- Deal pages ----------------------------------------------------------- */
+.sd-next-step {
+  border-left: 0;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #FFFFFF 0%, #FFF8F1 100%);
+}
+.sd-next-step::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background: var(--sd-grad-sunset);
+}
+.sd-next-step.is-done::before { background: var(--sd-grad-sage); }
+.sd-timeline li::before { box-shadow: 0 0 0 4px rgba(199, 107, 61, 0.15); }
+
+/* ---- Public site: livelier hero and closing band ------------------------------ */
+.sd-hero {
+  background:
+    radial-gradient(800px 420px at 85% 10%, rgba(217, 164, 65, 0.22), transparent 60%),
+    radial-gradient(700px 420px at 0% 100%, rgba(199, 107, 61, 0.16), transparent 60%),
+    var(--sd-ivory);
+}
+.sd-final-cta { background: var(--sd-grad-brand); }
+.sd-feature { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.sd-feature:hover { transform: translateY(-4px); box-shadow: var(--sd-shadow); }
+.sd-feature .sd-icon-tile { background: var(--sd-grad-sunset); color: var(--sd-white); box-shadow: 0 8px 18px rgba(199, 107, 61, 0.3); }
+.sd-feature .sd-icon-tile.is-espresso { background: var(--sd-grad-brand); }
+
+/* ---- Colour tones (wallet buckets, invite perks, share stats) --------------
+ * Add .is-<tone> to an element to give it a colour family: --tone (base),
+ * --tone-grad (icon backgrounds), --tone-soft (tints), --tone-strong (text). */
+:where(.sd-bucket, .sd-wtotal, .sd-wledger__icon, .sd-moneymap__bar span, .sd-moneymap__dot, .sd-join-perk, .sd-share-stat) {
+  --tone: var(--sd-cocoa);
+  --tone-grad: var(--sd-grad-cocoa);
+  --tone-soft: var(--sd-cocoa-soft);
+  --tone-strong: var(--sd-cocoa-strong);
+}
+.is-orange { --tone: var(--sd-orange); --tone-grad: var(--sd-grad-sunset); --tone-soft: #FCEBDD; --tone-strong: var(--sd-orange-deep); }
+.is-sage { --tone: var(--sd-sage); --tone-grad: var(--sd-grad-sage); --tone-soft: var(--sd-green-soft); --tone-strong: var(--sd-green-strong); }
+.is-gold { --tone: var(--sd-gold); --tone-grad: var(--sd-grad-gold); --tone-soft: var(--sd-gold-soft); --tone-strong: var(--sd-gold-strong); }
+.is-plum { --tone: var(--sd-plum); --tone-grad: var(--sd-grad-plum); --tone-soft: var(--sd-plum-soft); --tone-strong: var(--sd-plum-strong); }
+.is-clay { --tone: var(--sd-clay); --tone-grad: linear-gradient(135deg, #D97A5F 0%, #9A3B32 100%); --tone-soft: var(--sd-red-soft); --tone-strong: var(--sd-red-strong); }
+.is-cocoa { --tone: var(--sd-cocoa); --tone-grad: var(--sd-grad-cocoa); --tone-soft: var(--sd-cocoa-soft); --tone-strong: var(--sd-espresso); }
+
+
+/* Slow drift for decorative glows (wallet card, share hero). */
+@keyframes sd-orb { to { transform: translate(-24px, 18px) scale(1.08); } }

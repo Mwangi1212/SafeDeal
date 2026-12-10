@@ -8,57 +8,82 @@ import EmptyState from '../../components/ui/EmptyState.jsx'
 import { LoadingRegion, SkeletonText } from '../../components/ui/Skeleton.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
+import useCountUp from '../../hooks/useCountUp.js'
 import usePagedList from '../../hooks/usePagedList.js'
 import usePageTitle from '../../hooks/usePageTitle.js'
-import { formatDateTime, formatKES } from '../../utils/format.js'
+import { formatKES } from '../../utils/format.js'
 import '../../components/transactions/transactions.css'
 import './activity.css'
 import './wallet.css'
 
 /**
- * Wallet: balances, totals, withdrawals and the ledger history.
+ * Wallet: balances, where the money is, totals, withdrawals and history.
  *
  * Only "Available" can be withdrawn. Protected funds (a buyer's money held on
- * a deal), pending releases and refunds, and withdrawals in progress are
- * shown separately and can't be spent. All figures come from the server's
- * ledger; this page never calculates or sends a balance.
+ * a deal), money held for a seller, pending releases and refunds, and
+ * withdrawals in progress are shown separately and can't be spent. Every
+ * figure comes from the server's ledger; this page never calculates or
+ * sends a balance.
  */
+
+// The money buckets, in the order and colours used by the bar and the tiles.
+const BUCKETS = [
+  { key: 'available', label: 'Available', icon: 'wallet2', tone: 'orange', hint: 'Yours to withdraw.' },
+  { key: 'protected', label: 'Protected funds', icon: 'shield-lock', tone: 'sage', hint: 'Your payments held on deals you are buying.' },
+  { key: 'incoming_protected', label: 'Held for you', icon: 'safe2', tone: 'gold', hint: "Buyers' payments on deals you sell. Yours once released." },
+  { key: 'pending_releases', label: 'Pending releases', icon: 'hourglass-split', tone: 'plum', hint: 'Released by a deal, waiting for confirmation.' },
+  { key: 'pending_refunds', label: 'Pending refunds', icon: 'arrow-counterclockwise', tone: 'clay', hint: 'On their way back to your available balance.' },
+  { key: 'withdrawing', label: 'Withdrawing', icon: 'send', tone: 'cocoa', hint: 'Asked for, not yet confirmed sent to M-Pesa.' },
+]
 
 const KIND_LOOK = {
   payment_received: { icon: 'phone', tone: 'cocoa' },
-  funds_protected: { icon: 'shield-lock', tone: 'green' },
-  payment_failed: { icon: 'x-circle', tone: 'red' },
-  late_payment_credited: { icon: 'wallet2', tone: 'green' },
-  release_initiated: { icon: 'hourglass-split', tone: 'amber' },
-  release_confirmed: { icon: 'cash-coin', tone: 'green' },
-  fee_charged: { icon: 'receipt', tone: 'neutral' },
-  refund_initiated: { icon: 'arrow-counterclockwise', tone: 'amber' },
-  refund_confirmed: { icon: 'arrow-return-left', tone: 'green' },
-  withdrawal_initiated: { icon: 'box-arrow-up-right', tone: 'amber' },
-  withdrawal_confirmed: { icon: 'check2-circle', tone: 'green' },
-  withdrawal_failed: { icon: 'exclamation-triangle', tone: 'red' },
+  funds_protected: { icon: 'shield-lock', tone: 'sage' },
+  payment_failed: { icon: 'x-circle', tone: 'clay' },
+  late_payment_credited: { icon: 'wallet2', tone: 'orange' },
+  release_initiated: { icon: 'hourglass-split', tone: 'plum' },
+  release_confirmed: { icon: 'cash-coin', tone: 'orange' },
+  fee_charged: { icon: 'receipt', tone: 'cocoa' },
+  refund_initiated: { icon: 'arrow-counterclockwise', tone: 'clay' },
+  refund_confirmed: { icon: 'arrow-return-left', tone: 'sage' },
+  withdrawal_initiated: { icon: 'send', tone: 'gold' },
+  withdrawal_confirmed: { icon: 'check2-circle', tone: 'sage' },
+  withdrawal_failed: { icon: 'exclamation-triangle', tone: 'clay' },
 }
 
-function Balance({ label, value, hint, tone, big }) {
-  return (
-    <article className={`sd-card sd-balance ${tone ? `is-${tone}` : ''} ${big ? 'is-big' : ''}`}>
-      <p className="sd-balance__label">{label}</p>
-      <p className="sd-balance__value sd-figure">{formatKES(value)}</p>
-      {hint && <p className="sd-balance__hint">{hint}</p>}
-    </article>
-  )
+const NAIROBI = 'Africa/Nairobi'
+const DAY_KEY = new Intl.DateTimeFormat('en-CA', { timeZone: NAIROBI })
+const DAY_LABEL = new Intl.DateTimeFormat('en-KE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: NAIROBI })
+const TIME = new Intl.DateTimeFormat('en-KE', { hour: 'numeric', minute: '2-digit', timeZone: NAIROBI })
+
+function groupByDay(items) {
+  const today = DAY_KEY.format(new Date())
+  const yesterday = DAY_KEY.format(new Date(Date.now() - 86400000))
+  const groups = []
+  for (const item of items) {
+    const key = DAY_KEY.format(new Date(item.created_at))
+    const label = key === today ? 'Today' : key === yesterday ? 'Yesterday' : DAY_LABEL.format(new Date(item.created_at))
+    const last = groups[groups.length - 1]
+    if (last?.key === key) last.items.push(item)
+    else groups.push({ key, label, items: [item] })
+  }
+  return groups
 }
 
-function WithdrawForm({ wallet, phone, onDone }) {
+function Amount({ value }) {
+  return <>{formatKES(useCountUp(value))}</>
+}
+
+/** The bank-card style hero: available balance and the withdraw form. */
+function WalletCard({ wallet, user, onWithdrawn }) {
   const toast = useToast()
   const [amount, setAmount] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const available = Number(wallet.available)
-
-  if (wallet.withdraw_blocked_reason) {
-    return <p className="sd-field-help mb-0">{wallet.withdraw_blocked_reason}</p>
-  }
+  const phone = user?.phone_number?.startsWith('+254')
+    ? `0${user.phone_number.slice(4, 7)} ••• ${user.phone_number.slice(-3)}`
+    : user?.phone_number || 'No phone number'
 
   const submit = async (event) => {
     event.preventDefault()
@@ -74,7 +99,7 @@ function WithdrawForm({ wallet, phone, onDone }) {
         ? `${formatKES(w.amount)} sent to ${w.phone}.`
         : `Withdrawal of ${formatKES(w.amount)} requested. You'll be notified when it is sent.`)
       setAmount('')
-      onDone(result.wallet)
+      onWithdrawn(result.wallet)
     } catch (err) {
       setError(parseApiError(err).formError)
     } finally {
@@ -83,38 +108,116 @@ function WithdrawForm({ wallet, phone, onDone }) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="sd-withdraw">
-      <FormAlert>{error}</FormAlert>
-      <label htmlFor="withdraw-amount" className="form-label small fw-semibold">Withdraw to M-Pesa</label>
-      <div className="sd-pay__row">
-        <input id="withdraw-amount" className="form-control" inputMode="numeric" type="number" min={wallet.min_withdrawal}
-          max={available} step="1" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount in KES" />
-        <button type="button" className="btn btn-outline-primary" onClick={() => setAmount(String(available))}>All</button>
-        <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Sending…' : 'Withdraw'}</button>
+    <section className="sd-wcard" aria-labelledby="wcard-title">
+      <span className="sd-wcard__orb sd-wcard__orb--1" aria-hidden="true" />
+      <span className="sd-wcard__orb sd-wcard__orb--2" aria-hidden="true" />
+      <div className="sd-wcard__top">
+        <span className="sd-wcard__brand"><i className="bi bi-shield-check" aria-hidden="true" /> SafeDeal Wallet</span>
+        <span className="sd-wcard__chip" aria-hidden="true" />
       </div>
-      <p className="sd-field-help mb-0">
-        Sent to your own M-Pesa number, {phone}. To change it, update your <Link to="/profile">profile</Link>.
-      </p>
-    </form>
+      <p id="wcard-title" className="sd-wcard__label">Available balance</p>
+      <p className="sd-wcard__value sd-figure"><Amount value={wallet.available} /></p>
+      <div className="sd-wcard__meta">
+        <span>{user?.first_name} {user?.last_name}</span>
+        <span><i className="bi bi-phone" aria-hidden="true" /> {phone}</span>
+      </div>
+
+      <div className="sd-wcard__withdraw">
+        {wallet.withdraw_blocked_reason ? (
+          <p className="mb-0 small"><i className="bi bi-info-circle me-1" aria-hidden="true" />{wallet.withdraw_blocked_reason}</p>
+        ) : (
+          <form onSubmit={submit} noValidate>
+            {error && <p className="sd-wcard__error" role="alert">{error}</p>}
+            <label htmlFor="withdraw-amount" className="form-label small fw-semibold mb-1">Withdraw to M-Pesa</label>
+            <div className="sd-wcard__row">
+              <input id="withdraw-amount" className="form-control" inputMode="numeric" type="number"
+                min={wallet.min_withdrawal} max={available} step="1" value={amount}
+                onChange={(e) => setAmount(e.target.value)} placeholder="Amount in KES" />
+              <button type="button" className="btn sd-wcard__ghost" onClick={() => setAmount(String(available))}>All</button>
+              <button type="submit" className="btn sd-wcard__go" disabled={busy}>
+                {busy ? 'Sending…' : <>Withdraw <i className="bi bi-arrow-right" aria-hidden="true" /></>}
+              </button>
+            </div>
+            <p className="sd-wcard__note">Only to your own number. Change it in your <Link to="/profile">profile</Link>.</p>
+          </form>
+        )}
+      </div>
+    </section>
   )
 }
 
-function HistoryItem({ item }) {
-  const look = KIND_LOOK[item.kind] ?? { icon: 'circle', tone: 'neutral' }
+/** One horizontal bar showing how the user's money is split between buckets. */
+function MoneyMap({ wallet }) {
+  const parts = BUCKETS.map((b) => ({ ...b, value: Number(wallet[b.key]) })).filter((b) => b.value > 0)
+  const total = parts.reduce((sum, b) => sum + b.value, 0)
   return (
-    <li className="sd-history__item">
-      <span className={`sd-history__icon sd-history__icon--${look.tone}`} aria-hidden="true">
-        <i className={`bi bi-${look.icon}`} />
-      </span>
-      <div className="sd-history__body">
-        <p className="sd-history__line"><strong>{item.label}</strong></p>
+    <section className="sd-card sd-panel sd-moneymap" aria-labelledby="moneymap-title">
+      <div className="d-flex justify-content-between align-items-baseline flex-wrap gap-2">
+        <h2 id="moneymap-title" className="sd-panel-title mb-0">Where your money is</h2>
+        <span className="sd-moneymap__total sd-figure">{formatKES(total)} <small>in total</small></span>
+      </div>
+      {total > 0 ? (
+        <>
+          <div className="sd-moneymap__bar" role="img"
+            aria-label={parts.map((p) => `${p.label} ${formatKES(p.value)}`).join(', ')}>
+            {parts.map((p) => (
+              <span key={p.key} className={`is-${p.tone}`} style={{ flexGrow: p.value }} title={`${p.label}: ${formatKES(p.value)}`} />
+            ))}
+          </div>
+          <ul className="sd-moneymap__legend">
+            {parts.map((p) => (
+              <li key={p.key}>
+                <span className={`sd-moneymap__dot is-${p.tone}`} aria-hidden="true" />
+                {p.label} <strong className="sd-figure">{Math.round((p.value / total) * 100)}%</strong>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="text-secondary mb-0 mt-2">Nothing yet. Money appears here as soon as a deal is paid.</p>
+      )}
+      <p className="sd-moneymap__rule">
+        <i className="bi bi-lock-fill" aria-hidden="true" /> Only <strong>Available</strong> can be withdrawn. Protected and
+        pending money stays locked until its deal is settled.
+      </p>
+    </section>
+  )
+}
+
+function Bucket({ bucket, value }) {
+  return (
+    <article className={`sd-bucket is-${bucket.tone}`}>
+      <span className="sd-bucket__icon" aria-hidden="true"><i className={`bi bi-${bucket.icon}`} /></span>
+      <div>
+        <p className="sd-bucket__label">{bucket.label}</p>
+        <p className="sd-bucket__value sd-figure"><Amount value={value} /></p>
+        <p className="sd-bucket__hint">{bucket.hint}</p>
+      </div>
+    </article>
+  )
+}
+
+const TOTALS = [
+  { key: 'released_to_me', label: 'Released to you', icon: 'cash-coin', tone: 'orange' },
+  { key: 'refunds_received', label: 'Refunds received', icon: 'arrow-return-left', tone: 'sage' },
+  { key: 'fees_paid', label: 'Transaction fees paid', icon: 'receipt', tone: 'cocoa' },
+  { key: 'withdrawn', label: 'Withdrawn to M-Pesa', icon: 'phone', tone: 'gold' },
+]
+
+function HistoryItem({ item }) {
+  const look = KIND_LOOK[item.kind] ?? { icon: 'circle', tone: 'cocoa' }
+  return (
+    <li className="sd-wledger__item">
+      <span className={`sd-wledger__icon is-${look.tone}`} aria-hidden="true"><i className={`bi bi-${look.icon}`} /></span>
+      <div className="sd-wledger__body">
+        <p className="sd-wledger__title">{item.label}</p>
         {item.deal && (
-          <p className="sd-history__deal">
+          <p className="sd-wledger__deal">
             <Link to={`/transactions/${item.deal.reference}`}>{item.deal.title}</Link>
             <span className="sd-deal-ref">{item.deal.reference}</span>
           </p>
         )}
-        {item.memo && <p className="sd-history__note">{item.memo}</p>}
+        {item.memo && <p className="sd-wledger__memo">{item.memo}</p>}
         {item.changes.length > 0 && (
           <ul className="sd-ledger-changes">
             {item.changes.map((c) => (
@@ -125,9 +228,7 @@ function HistoryItem({ item }) {
           </ul>
         )}
       </div>
-      <div className="sd-history__side">
-        <time dateTime={item.created_at}>{formatDateTime(item.created_at)}</time>
-      </div>
+      <time className="sd-wledger__time" dateTime={item.created_at}>{TIME.format(new Date(item.created_at))}</time>
     </li>
   )
 }
@@ -149,16 +250,12 @@ export default function WalletPage() {
     history.reload()
   }
 
-  const phone = user?.phone_number?.startsWith('+254')
-    ? `0${user.phone_number.slice(4, 7)} *** ${user.phone_number.slice(-3)}`
-    : user?.phone_number
-
   return (
     <>
       <div className="sd-page-header">
         <div>
           <h1>Wallet</h1>
-          <p>Your money on SafeDeal. Only the available balance can be withdrawn.</p>
+          <p>Your money on SafeDeal, calculated from a permanent ledger of every movement.</p>
         </div>
       </div>
 
@@ -168,45 +265,37 @@ export default function WalletPage() {
       {wallet && (
         <>
           <div className="row g-3 mb-3">
-            <div className="col-lg-5">
-              <section className="sd-card sd-panel sd-wallet-main h-100" aria-labelledby="available-title">
-                <p id="available-title" className="sd-balance__label">Available balance</p>
-                <p className="sd-wallet-main__value sd-figure">{formatKES(wallet.available)}</p>
-                <p className="sd-field-help">Released and refunded money that is yours to withdraw.</p>
-                <WithdrawForm wallet={wallet} phone={phone} onDone={afterWithdraw} />
-              </section>
-            </div>
-            <div className="col-lg-7">
-              <div className="sd-balance-grid">
-                <Balance label="Protected funds" value={wallet.protected} tone="green"
-                  hint="Your payments held on deals you are buying. Not spendable." />
-                <Balance label="Held for you" value={wallet.incoming_protected} tone="green"
-                  hint="Buyers' payments on deals you are selling. Yours once released." />
-                <Balance label="Pending releases" value={wallet.pending_releases} tone="amber"
-                  hint="Released by a deal, waiting for confirmation." />
-                <Balance label="Pending refunds" value={wallet.pending_refunds} tone="amber"
-                  hint="Refunds on their way to your available balance." />
-                <Balance label="Withdrawals in progress" value={wallet.withdrawing} tone="amber"
-                  hint="Asked for, not yet confirmed sent to M-Pesa." />
-              </div>
-            </div>
+            <div className="col-xl-5"><WalletCard wallet={wallet} user={user} onWithdrawn={afterWithdraw} /></div>
+            <div className="col-xl-7"><MoneyMap wallet={wallet} /></div>
           </div>
 
-          <section className="sd-card sd-panel mb-3" aria-labelledby="totals-title">
-            <h2 id="totals-title" className="sd-panel-title">Totals</h2>
-            <dl className="sd-wallet-totals">
-              <div><dt>Completed transactions</dt><dd className="sd-figure">{wallet.completed_count} · {formatKES(wallet.completed_value)}</dd></div>
-              <div><dt>Released to you</dt><dd className="sd-figure">{formatKES(wallet.released_to_me)}</dd></div>
-              <div><dt>Refunds received</dt><dd className="sd-figure">{formatKES(wallet.refunds_received)}</dd></div>
-              <div><dt>Transaction fees paid</dt><dd className="sd-figure">{formatKES(wallet.fees_paid)}</dd></div>
-              <div><dt>Withdrawn to M-Pesa</dt><dd className="sd-figure">{formatKES(wallet.withdrawn)}</dd></div>
-            </dl>
+          <div className="sd-buckets mb-3">
+            {BUCKETS.slice(1).map((b) => <Bucket key={b.key} bucket={b} value={wallet[b.key]} />)}
+          </div>
+
+          <section className="sd-wtotals mb-4" aria-label="Totals">
+            <article className="sd-wtotal is-featured">
+              <span className="sd-wtotal__icon"><i className="bi bi-patch-check" aria-hidden="true" /></span>
+              <p className="sd-wtotal__label">Completed transactions</p>
+              <p className="sd-wtotal__value sd-figure">{wallet.completed_count}</p>
+              <p className="sd-wtotal__sub sd-figure">{formatKES(wallet.completed_value)} in value</p>
+            </article>
+            {TOTALS.map((t) => (
+              <article key={t.key} className={`sd-wtotal is-${t.tone}`}>
+                <span className="sd-wtotal__icon"><i className={`bi bi-${t.icon}`} aria-hidden="true" /></span>
+                <p className="sd-wtotal__label">{t.label}</p>
+                <p className="sd-wtotal__value sd-figure">{formatKES(wallet[t.key])}</p>
+              </article>
+            ))}
           </section>
         </>
       )}
 
       <section aria-labelledby="ledger-title">
-        <h2 id="ledger-title" className="h5 mb-2">Wallet history</h2>
+        <div className="d-flex align-items-baseline justify-content-between mb-2">
+          <h2 id="ledger-title" className="h5 mb-0">Wallet history</h2>
+          <span className="small text-secondary"><i className="bi bi-lock me-1" aria-hidden="true" />Permanent record</span>
+        </div>
         <FormAlert>{history.error}</FormAlert>
         {history.items === null && !history.error && (
           <LoadingRegion label="Loading history…"><div className="sd-card p-4"><SkeletonText lines={5} /></div></LoadingRegion>
@@ -216,11 +305,14 @@ export default function WalletPage() {
             Payments, protected funds, releases, refunds, fees and withdrawals will appear here.
           </EmptyState>
         )}
-        {history.items?.length > 0 && (
-          <ol className="sd-card sd-history__list">
-            {history.items.map((item) => <HistoryItem key={item.id} item={item} />)}
-          </ol>
-        )}
+        {history.items?.length > 0 && groupByDay(history.items).map((group) => (
+          <div key={group.key} className="sd-wledger">
+            <h3 className="sd-wledger__day">{group.label}</h3>
+            <ol className="sd-card sd-wledger__list">
+              {group.items.map((item) => <HistoryItem key={item.id} item={item} />)}
+            </ol>
+          </div>
+        ))}
         {history.hasMore && (
           <div className="text-center mt-3">
             <button type="button" className="btn btn-outline-primary" onClick={history.loadMore} disabled={history.loadingMore}>
