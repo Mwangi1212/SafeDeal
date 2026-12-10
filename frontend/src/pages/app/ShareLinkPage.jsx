@@ -27,15 +27,11 @@ const COPY = {
     eyebrow: 'Your deal link',
     title: 'One link for all your buyers',
     text: 'Post it on your WhatsApp status, Instagram or TikTok bio, Facebook page, or Jiji and Marketplace listings. Buyers start a protected deal with you from it.',
-    message: (url, agent) => (agent
-      ? `Buying through me? Let's do it safely on SafeDeal: you pay by M-Pesa and SafeDeal holds the money until you confirm you received the item. Start here: ${url}`
-      : `Buy from me safely with SafeDeal: you pay by M-Pesa and SafeDeal holds the money until you confirm you received the item. Start your order here: ${url}`),
   },
   invite: {
     eyebrow: 'Invite friends',
     title: 'Share SafeDeal with friends and family',
     text: 'Know someone who buys or sells online? Send them your invite link so they never have to pay a stranger and hope again.',
-    message: (url) => `I use SafeDeal to buy online without the fear of being scammed: you pay by M-Pesa and the money is held until the item is delivered. Join free here: ${url}`,
   },
 }
 
@@ -59,9 +55,7 @@ export default function ShareLinkPage() {
     }
   }
 
-  const isAgent = user?.role === 'agent'
   const words = link ? COPY[link.kind] : null
-  const message = link ? words.message(link.url, isAgent) : ''
 
   return (
     <>
@@ -87,14 +81,12 @@ export default function ShareLinkPage() {
               <input aria-label="Your SafeDeal link" value={link.url} readOnly onFocus={(e) => e.target.select()} />
               <button type="button" onClick={copy}><i className="bi bi-clipboard me-1" aria-hidden="true" />Copy</button>
             </div>
-            <a className="sd-share-hero__preview" href={link.url} target="_blank" rel="noopener noreferrer">
-              <i className="bi bi-eye" aria-hidden="true" /> See what people see when they open it
-            </a>
           </section>
 
           <section className="sd-card sd-panel mt-3" aria-labelledby="send-title">
             <h2 id="send-title" className="sd-panel-title">Send it</h2>
-            <ShareButtons text={message} url={link.url} label="Share your link"
+            {/* Only the link is sent: no prewritten message. */}
+            <ShareButtons text={link.url} url={link.url} linkOnly label="Share your link"
               title={link.kind === 'deal' ? `Deal safely with ${link.profile.name}` : `${link.profile.name} invited you to SafeDeal`} />
           </section>
 

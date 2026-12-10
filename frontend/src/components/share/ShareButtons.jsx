@@ -6,13 +6,13 @@ import '../transactions/transactions.css'
  * Telegram, SMS, email, copying the message, and on phones the system share
  * sheet (which also reaches Instagram, Facebook and other installed apps).
  */
-export default function ShareButtons({ text, url, title, label = 'Share' }) {
+export default function ShareButtons({ text, url, title, label = 'Share', linkOnly = false }) {
   const toast = useToast()
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
   const t = encodeURIComponent(text)
   const channels = [
     { key: 'whatsapp', label: 'WhatsApp', icon: 'whatsapp', href: `https://wa.me/?text=${t}`, className: 'is-whatsapp' },
-    { key: 'telegram', label: 'Telegram', icon: 'telegram', href: `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text.replace(url, '').trim())}` },
+    { key: 'telegram', label: 'Telegram', icon: 'telegram', href: linkOnly ? `https://t.me/share/url?url=${encodeURIComponent(url)}` : `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text.replace(url, '').trim())}` },
     { key: 'sms', label: 'SMS', icon: 'chat-dots', href: `sms:?&body=${t}` },
     { key: 'email', label: 'Email', icon: 'envelope', href: `mailto:?subject=${encodeURIComponent(title)}&body=${t}` },
   ]
@@ -28,7 +28,7 @@ export default function ShareButtons({ text, url, title, label = 'Share' }) {
 
   const nativeShare = async () => {
     try {
-      await navigator.share({ title, text, url })
+      await navigator.share(linkOnly ? { url } : { title, text, url })
     } catch {
       /* the person closed the share sheet */
     }
@@ -46,9 +46,11 @@ export default function ShareButtons({ text, url, title, label = 'Share' }) {
           <i className={`bi bi-${c.icon}`} aria-hidden="true" /> {c.label}
         </a>
       ))}
-      <button type="button" className="sd-share__btn" onClick={copyMessage}>
-        <i className="bi bi-chat-square-text" aria-hidden="true" /> Copy message
-      </button>
+      {!linkOnly && (
+        <button type="button" className="sd-share__btn" onClick={copyMessage}>
+          <i className="bi bi-chat-square-text" aria-hidden="true" /> Copy message
+        </button>
+      )}
     </div>
   )
 }
