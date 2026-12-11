@@ -608,7 +608,7 @@ payments on Render, add the `MPESA_*` variables from `.env.production.example`.
 .venv/bin/python manage.py test
 ```
 
-The suite (240 tests) covers sign-in, roles, the deal rules and deadlines,
+The suite (236 tests) covers sign-in, roles, the deal rules and deadlines,
 seller invitations (only the invited email can accept, once, before
 expiry; decline; expiry), cancellation emails without duplicates, the fee,
 M-Pesa payments and withdrawals, the ledger always balancing, share links,
