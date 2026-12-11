@@ -42,7 +42,7 @@ SafeDeal/
 ├── apps/                   # Django domain apps
 │   ├── accounts/           # custom User (email login), Google sign-in, profiles
 │   ├── transactions/       # deals, seller invitations, state machine, timeline, share links
-│   ├── payments/           # M-Pesa Daraja (STK Push, B2C) + test mode
+│   ├── payments/           # M-Pesa Daraja (STK Push, reversals) + test mode
 │   ├── wallet/             # double-entry ledger, balances, withdrawals
 │   ├── shipments/          # dispatch, courier, tracking, delivery
 │   ├── disputes/           # disputes, evidence, admin review
@@ -110,49 +110,11 @@ links, seller invitations and "deal cancelled" notices. By default these are **n
 each email in the `runserver` terminal, which is enough for development.
 Copy the code from there.
 
-To send real email, point Django at an SMTP service. Nothing in the code
-changes — only environment variables (`config/settings.py` reads them).
+SafeDeal sends real email **only through the Gmail API** (over HTTPS, so it
+works on Render, which can block SMTP ports). It sends as one Gmail or
+Google Workspace account. Set it up once:
 
-### 1. Choose a provider
-
-Any service that offers **SMTP** works: transactional email services (for
-example Brevo, Mailgun, Amazon SES, Postmark or Resend) or, for testing only,
-a personal Gmail account with an
-[app password](https://support.google.com/accounts/answer/185833).
-Compare current prices, sending limits and where each provider stores data
-before choosing. A personal mailbox is fine to try things out, but not for
-real users: it has low daily limits and codes may land in spam.
-
-### 2. Set the variables
-
-In `.env` locally, or in the Render service's environment variables:
-
-| Variable | Example | Notes |
-|----------|---------|-------|
-| `EMAIL_BACKEND` | `django.core.mail.backends.smtp.EmailBackend` | Switches from console to real sending |
-| `EMAIL_HOST` | `smtp.your-provider.com` | From the provider's SMTP settings page |
-| `EMAIL_PORT` | `587` | Use 587 with TLS (port 465 / SSL is not configured) |
-| `EMAIL_USE_TLS` | `True` | |
-| `EMAIL_HOST_USER` | from the provider | Often an SMTP login or `apikey`, not your email |
-| `EMAIL_HOST_PASSWORD` | from the provider | An SMTP key or app password — **never** commit it |
-| `DEFAULT_FROM_EMAIL` | `SafeDeal <no-reply@yourdomain.co.ke>` | Must be an address or domain the provider has verified |
-
-Restart Django after changing `.env`.
-
-### 3. Send a test email
-
-```bash
-.venv/bin/python manage.py sendtestemail you@example.com
-```
-
-If it arrives, sign up with a real address and check the code arrives too.
-If it fails, the error in the terminal names the problem (wrong password,
-blocked port, unverified sender).
-
-### Email via Gmail API (no SMTP)
-
-Render can block outbound SMTP ports. The Gmail API backend sends
-over HTTPS instead, as a Gmail or Google Workspace account. It is set up once:
+### Set up the Gmail API
 
 1. In [Google Cloud Console](https://console.cloud.google.com/) create (or
    pick) a project, then **APIs & Services → Library → Gmail API → Enable**.
@@ -178,8 +140,14 @@ over HTTPS instead, as a Gmail or Google Workspace account. It is set up once:
    `GMAIL_REFRESH_TOKEN` and `DEFAULT_FROM_EMAIL` into `.env` without
    showing the token. (Without `--save-env` it prints the three lines for
    you to copy instead.)
-5. Restart the server and test locally with `sendtestemail` (step 3 above),
-   then copy the same values from `.env` to the host (below).
+5. Restart the server and send yourself a test email:
+
+   ```bash
+   .venv/bin/python manage.py sendtestemail you@example.com
+   ```
+
+   If it arrives, copy the same values from `.env` to Render (below). If it
+   fails, the error in the terminal names the problem.
 
 #### Variables to add on Render
 
@@ -215,17 +183,42 @@ addresses. Gmail's limit is about 500 messages/day (personal) or 2,000/day
 (Workspace). If the token is revoked or you change the account password,
 the server log says `invalid_grant`. Run `gmail_authorize` again to fix it.
 
-### 4. Keep codes out of spam (before real users)
+### Keeping emails out of spam
 
-Send from **your own domain**, not a free mailbox, and add the DNS records
-your provider gives you at your domain registrar:
+Gmail signs everything sent through the API, so authentication (SPF/DKIM)
+already passes **as long as `DEFAULT_FROM_EMAIL` is the authorised account**
+(or a verified *Send mail as* alias). Mail still lands in spam mostly
+because of the sender's reputation and how the message looks, not the code.
+In order of impact:
 
-- **SPF** — lists the servers allowed to send for your domain.
-- **DKIM** — signs each email so inboxes can check it was not altered.
-- **DMARC** — tells inboxes what to do with mail that fails SPF/DKIM
-  (start with `p=none` to monitor).
+1. **Check the From address.** It must be exactly the account you signed
+   in with in `gmail_authorize`. Any other address is rewritten by Gmail
+   and fails DMARC.
+2. **Ask the first users to rescue it.** Each *Report not spam* and each
+   *Add to contacts* teaches Gmail and Outlook that the sender is wanted.
+   Ask yourself and a few testers to do this early on.
+3. **Grow slowly.** A new account suddenly sending many similar emails
+   looks like spam. Volume that rises gradually builds reputation.
+4. **Use your own domain** (e.g. `safedeal.co.ke`). Links to
+   `*.onrender.com` (a free-hosting domain used by many scam sites) and a
+   personal `@gmail.com` sender both count against you. The best setup is
+   Google Workspace on your domain: sending still goes through the Gmail
+   API, From becomes `SafeDeal <no-reply@safedeal.co.ke>`, and you turn on
+   **DKIM** for the domain in the Workspace Admin console and add these DNS
+   records at your registrar:
+   - **SPF**: `v=spf1 include:_spf.google.com ~all`
+   - **DKIM**: the TXT record the Admin console generates
+   - **DMARC**: `v=DMARC1; p=none; rua=mailto:you@safedeal.co.ke` (move to
+     `p=quarantine` once reports look clean)
 
-The provider's dashboard shows when each record is verified.
+   Then point the site at the same domain (Render → Custom Domains), so
+   the links in emails match the sender.
+5. **Watch reputation** with [Google Postmaster Tools](https://postmaster.google.com)
+   (needs your own domain).
+
+The emails themselves are kept spam-safe: plain wording, one link to the
+site's own address, no link shorteners or attachments, and the code
+emails are plain text.
 
 ### Things to know
 
@@ -235,8 +228,8 @@ The provider's dashboard shows when each record is verified.
 - Codes expire after 5 minutes, and you can ask for a new one after 60
   seconds (see `OTP_*` in `config/settings.py`), so slow email delivery
   shows up quickly.
-- Email addresses are personal data: the provider processes them on
-  SafeDeal's behalf, so check its data-processing terms.
+- Without the `GMAIL_*` variables (e.g. on your laptop), emails are printed
+  in the `runserver` terminal instead of being sent.
 
 ## Sign in with Google
 
@@ -423,8 +416,8 @@ the deal is settled; only available money can be withdrawn, and only to the
 user's own registered M-Pesa number; the wallet API accepts no balances from
 the browser, and withdrawals are checked against the ledger under a database
 lock. Releases and refunds are confirmed by a simulated settlement step
-(`wallet.services.settle_payout`); withdrawals go through M-Pesa B2C, or test
-mode, or staff (manual mode).
+(`wallet.services.settle_payout`); withdrawals are sent by staff from the
+M-Pesa portal and recorded in the admin (or complete at once in test mode).
 
 ## M-Pesa payments
 
@@ -433,6 +426,10 @@ the rules). Two tables record money moving: **Payments** (into SafeDeal: a
 buyer paying a deal, or anyone depositing into their wallet) and **Payouts**
 (releases, refunds and withdrawals), both visible in the admin.
 
+**Payments are taken by STK Push only**: the M-Pesa PIN prompt on the
+payer's phone. There is no paybill/till number for customers to type in
+and no C2B.
+
 1. **Paying in (STK Push).** The buyer clicks *Pay* on the deal page; the
    server asks Safaricom to show an M-Pesa PIN prompt on the buyer's phone.
    Safaricom then calls `/api/payments/callbacks/<secret>/stk/` with the result.
@@ -440,34 +437,33 @@ buyer paying a deal, or anyone depositing into their wallet) and **Payouts**
    asks Safaricom directly (STK Push Query), so payments still complete on
    a laptop that Safaricom can't call back. **Wallet deposits** use the
    same STK Push, for an amount the user chooses.
-2. **Withdrawals (B2C).** Released and refunded money goes into the user's
+2. **Withdrawals.** Released and refunded money goes into the user's
    SafeDeal wallet (see "Wallet and ledger"). A withdrawal sends it to their
-   own M-Pesa number. The request goes to Safaricom only after the database
-   change is saved; if it fails, the money returns to their available balance.
+   own M-Pesa number. It waits in
+   the admin (*Payouts*): send it from the M-Pesa portal, then enter the
+   receipt. If it fails, the money returns to their available balance.
+3. **Reversals** are done from the admin (see "Reversals" below).
 
 **Three modes**, chosen automatically from the settings:
 
 | Mode | When | What happens |
 |------|------|--------------|
 | Test mode (simulated) | No `MPESA_CONSUMER_KEY` | Nothing is sent to Safaricom. The deal page shows *Enter PIN and pay* / *Cancel the prompt* buttons in place of the phone prompt; withdrawals complete at once with `SIM…` receipts |
-| M-Pesa, manual withdrawals | STK keys set, no B2C keys | Real STK Push; withdrawals wait in the admin (*Payouts*) for staff to send by hand and enter the M-Pesa receipt |
-| M-Pesa, full | STK and B2C keys set | Real STK Push and B2C withdrawals |
+| M-Pesa (STK Push) | STK keys set | Real STK Push; withdrawals wait in the admin (*Payouts*) for staff to send by hand and enter the M-Pesa receipt |
 
 **Setting up the Daraja sandbox (free):**
 
 1. Create an account at developer.safaricom.co.ke → *My Apps* → create an
-   app with *Lipa Na M-Pesa Sandbox* and *M-Pesa Sandbox* (B2C) ticked.
+   app with *Lipa Na M-Pesa Sandbox* ticked (and *M-Pesa Sandbox* if you
+   want reversals sent through the API).
 2. Copy its **Consumer Key** and **Consumer Secret** into `MPESA_CONSUMER_KEY`
    and `MPESA_CONSUMER_SECRET`.
 3. From the portal's test credentials, set `MPESA_SHORTCODE=174379` and
    `MPESA_PASSKEY` (the Lipa Na M-Pesa Online passkey shown there).
-4. For payouts, also set `MPESA_B2C_SHORTCODE`, `MPESA_B2C_INITIATOR` and
-   `MPESA_B2C_SECURITY_CREDENTIAL` (the portal generates the credential from
-   the initiator password).
-5. Safaricom must reach the callback URLs over public HTTPS, so on a laptop
+4. Safaricom must reach the callback URLs over public HTTPS, so on a laptop
    set `MPESA_CALLBACK_BASE_URL` to a tunnel address (e.g. ngrok); without
-   one, payments in still complete through the status check, but B2C results
-   won't arrive. On Render the site's own address is used.
+   one, payments in still complete through the status check, but reversal
+   results won't arrive. On Render the site's own address is used.
 
 **Checking the settings:** `python manage.py check_mpesa` tests the keys
 without printing them, and `python manage.py check_mpesa --phone 07XXXXXXXX`
@@ -541,7 +537,7 @@ it never reached Safaricom, so nothing is sent there.
 
 Settings: `MPESA_REVERSAL_INITIATOR` and `MPESA_REVERSAL_SECURITY_CREDENTIAL`,
 an API user of the paybill/till in `MPESA_SHORTCODE` with the *Org Reversals
-Initiator* role (defaults: the B2C values). On the sandbox, use the initiator
+Initiator* role. On the sandbox, use the initiator
 name from the Daraja portal's test credentials and generate the security
 credential there from its initiator password. Without them, the reversal
 waits in *Payouts*: do it on the M-Pesa org portal, then enter the receipt.
@@ -592,7 +588,7 @@ closest Render region to Kenya), and connects them.
      emails (including sign-in codes) appear in the service's **Logs** tab.
 4. Wait for the deploy to finish, then open `https://<service>.onrender.com`.
 5. To send real email, set `EMAIL_BACKEND` and the `GMAIL_*` variables (see
-   "Email via Gmail API"). Set them all together: the app refuses to start
+   "Set up the Gmail API"). Set them all together: the app refuses to start
    with the Gmail backend but missing credentials.
 
 `DJANGO_SECRET_KEY` is generated by Render. To take real (sandbox) M-Pesa
