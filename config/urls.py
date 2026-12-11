@@ -1,7 +1,7 @@
 """
 URL routing for the SafeDeal monolith.
 
-  /admin/   Django admin (staff / dispute review)
+  /admin/   Django admin (superusers only: disputes, refunds, reversals)
   /api/     REST API consumed by the React app
   /*        React single-page app (React Router handles the path)
 """
@@ -11,6 +11,10 @@ from django.contrib import admin
 from django.urls import include, path, re_path
 
 from .views import admin_login, spa
+
+# The admin moves real money (refunds, reversals, payouts), so only
+# superusers may open it. Plain "staff" status is not enough.
+admin.site.has_permission = lambda request: request.user.is_active and request.user.is_superuser
 
 api_patterns = [
     path("", include("apps.accounts.urls")),

@@ -17,7 +17,7 @@ class ReversalTests(DealTestCase):
     def setUp(self):
         super().setUp()
         self.staff = self.make_user("buyer")
-        self.staff.is_staff = True
+        self.staff.is_staff = self.staff.is_superuser = True
         self.staff.save()
         patcher = mock.patch.object(mpesa, "stk_push", return_value={
             "merchant_request_id": "m-1", "checkout_request_id": "ws_CO_D1",
@@ -134,3 +134,35 @@ class ReversalTests(DealTestCase):
         self.assertEqual((body["CommandID"], body["TransactionID"], body["Amount"], body["ReceiverParty"],
                           body["RecieverIdentifierType"], body["Initiator"]),
                          ("TransactionReversal", "TLD100", 5000, "174379", "11", "testapi"))
+
+    def test_staff_who_are_not_superusers_cannot_reverse(self):
+        payment = self.deposit()
+        self.staff.is_superuser = False
+        self.staff.save()
+        res, call = self.reverse(payment)
+        self.assertEqual(res.status_code, 403)
+        call.assert_not_called()
+
+
+class TestModeReversalTests(DealTestCase):
+    """A test-mode payment (receipt "SIM...") was never seen by Safaricom, so
+    it is reversed in test mode even when real reversal keys are set."""
+
+    def test_simulated_payment_is_reversed_without_calling_mpesa(self):
+        client = self.client_for(self.buyer)
+        res = client.post("/api/wallet/deposit/", {"amount": 3000, "phone_number": "0712345678"}, format="json")
+        self.assertEqual(res.status_code, 201, res.content)
+        client.post(f"/api/payments/{res.json()['id']}/simulate/", {"approve": True}, format="json")
+        payment = Payment.objects.get(purpose="deposit", status="success")
+        self.assertEqual(payment.provider, "simulated")
+
+        staff = self.make_user("buyer")
+        with override_settings(**REVERSAL_KEYS), mock.patch.object(mpesa, "reversal") as call:
+            payout = services.reverse_payment(payment, staff_user=staff, reason="Test")
+        call.assert_not_called()
+        self.assertEqual((payout.provider, payout.status), ("simulated", "success"))
+        assert_ledger_balances()
+
+    def test_wallet_paid_deal_explains_why_it_cannot_be_reversed(self):
+        payment = Payment(provider="wallet", status="success", amount=100, payer=self.buyer)
+        self.assertIn("wallet", services.check_can_reverse(payment))

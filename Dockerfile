@@ -19,8 +19,10 @@ RUN pip install -r requirements.txt
 COPY . .
 COPY --from=frontend /app/frontend/dist ./frontend/dist
 
-# collectstatic only needs a placeholder secret at build time.
-RUN DJANGO_SECRET_KEY=build-only DB_ENGINE=sqlite python manage.py collectstatic --noinput
+# collectstatic needs only placeholder settings at build time; it never
+# connects to the database.
+RUN DJANGO_SECRET_KEY=build-only DATABASE_URL=postgres://build:build@localhost:5432/build \
+    python manage.py collectstatic --noinput
 
 RUN useradd --create-home appuser && chown -R appuser /app
 USER appuser

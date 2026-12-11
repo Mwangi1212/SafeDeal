@@ -111,6 +111,6 @@ def admin_login(request):
     # Only ever send people back to a page on this site (no open redirects).
     if not url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}) or not target.startswith("/"):
         target = "/admin/"
-    if request.user.is_authenticated and request.user.is_staff:
+    if request.user.is_authenticated and request.user.is_superuser:
         return redirect(target)
     return redirect(f"/login?{urlencode({'next': target})}")

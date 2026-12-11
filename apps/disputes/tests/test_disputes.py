@@ -1,3 +1,5 @@
+from django.test import override_settings
+
 from apps.disputes import services
 from apps.disputes.models import Dispute, DisputeMessage, DisputeStatus
 from apps.notifications.models import Notification
@@ -15,7 +17,7 @@ class DisputeTests(DealTestCase):
     def setUp(self):
         super().setUp()
         self.staff = self.make_user("buyer")
-        self.staff.is_staff = True
+        self.staff.is_staff = self.staff.is_superuser = True
         self.staff.save()
         ref = self.create().data["reference"]
         self.client_for(self.buyer).post(f"/api/transactions/invite/{self.token(ref)}/accept/")
@@ -123,3 +125,69 @@ class DisputeTests(DealTestCase):
         with self.assertRaises(Exception):
             message.save()
         self.assertTrue(DisputeMessage.objects.filter(pk=message.pk).exclude(body="changed").exists())
+
+
+# Admin pages link CSS; don't depend on a collectstatic manifest in tests.
+@override_settings(STORAGES={
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+})
+class DisputeAdminTests(DealTestCase):
+    """The Disputes admin: feedback, refunds and reversals, superusers only."""
+
+    def setUp(self):
+        super().setUp()
+        self.staff = self.make_user("buyer")
+        self.staff.is_staff = self.staff.is_superuser = True
+        self.staff.save()
+        ref = self.create().data["reference"]
+        self.client_for(self.buyer).post(f"/api/transactions/invite/{self.token(ref)}/accept/")
+        self.deal = Transaction.objects.get(reference=ref)
+
+    secure_payment = DisputeTests.secure_payment
+    open = DisputeTests.open
+
+    def admin_post(self, dispute, **data):
+        from django.test import Client
+        client = Client()
+        client.force_login(self.staff)
+        form = {"staff_note": "", "decision": "", "message": "",
+                "messages-TOTAL_FORMS": "0", "messages-INITIAL_FORMS": "0",
+                "messages-MIN_NUM_FORMS": "0", "messages-MAX_NUM_FORMS": "1000", **data}
+        return client.post(f"/admin/disputes/dispute/{dispute.pk}/change/", form)
+
+    def opened(self):
+        self.secure_payment()
+        self.assertEqual(self.open().status_code, 201)
+        return Dispute.objects.get(transaction=self.deal)
+
+    def test_typed_message_is_sent_as_feedback(self):
+        dispute = self.opened()
+        res = self.admin_post(dispute, message="Please upload the courier receipt.")
+        self.assertEqual(res.status_code, 302, res.content[:2000])
+        message = dispute.messages.get(author_role="staff")
+        self.assertEqual(message.body, "Please upload the courier receipt.")
+        thread = self.client_for(self.buyer).get(f"/api/disputes/{dispute.reference}/").data["messages"]
+        self.assertIn("Please upload the courier receipt.", [m["body"] for m in thread])
+
+    def test_refund_and_reverse_to_mpesa(self):
+        dispute = self.opened()
+        res = self.admin_post(dispute, decision="refund_reverse", message="The item never arrived.")
+        self.assertEqual(res.status_code, 302, res.content[:2000])
+        dispute.refresh_from_db()
+        self.assertEqual(dispute.status, DisputeStatus.RESOLVED_REFUND)
+        reversal = dispute.transaction.payouts.get(kind="reversal")
+        self.assertEqual((reversal.status, reversal.recipient), ("success", self.buyer))
+        wallet = self.client_for(self.buyer).get("/api/wallet/").json()
+        self.assertEqual(wallet["available"], "0.00")  # it went back to M-Pesa, not left in the wallet
+
+    def test_only_superusers_can_open_the_admin(self):
+        from django.test import Client
+        client = Client()
+        self.staff.is_superuser = False
+        self.staff.save()
+        client.force_login(self.staff)
+        self.assertEqual(client.get("/admin/").status_code, 302)
+        self.staff.is_superuser = True
+        self.staff.save()
+        self.assertEqual(client.get("/admin/").status_code, 200)

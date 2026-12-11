@@ -365,7 +365,11 @@ def send_payout(payout_id):
 
 # --- Reversals (staff only) ------------------------------------------------------
 
-def reversal_mode():
+def reversal_mode(payment=None):
+    # A test-mode payment (receipt "SIM...") never reached Safaricom, so it is
+    # reversed in test mode too; sending its made-up receipt to M-Pesa would fail.
+    if payment is not None and payment.provider == Provider.SIMULATED:
+        return Provider.SIMULATED
     if mpesa.reversal_configured():
         return Provider.MPESA
     return Provider.MANUAL if mpesa.stk_configured() else Provider.SIMULATED
@@ -381,14 +385,17 @@ def check_can_reverse(payment):
     if payment.status != Payment.Status.SUCCESS:
         return "Only a successful payment can be reversed."
     if payment.provider not in (Provider.MPESA, Provider.SIMULATED) or not payment.mpesa_receipt:
+        if payment.provider == Provider.WALLET:
+            return ("This was paid from the SafeDeal wallet, not M-Pesa, so there is nothing to reverse. "
+                    "Refund the deal; the money goes back to the buyer's wallet and they can withdraw it.")
         return "Only an M-Pesa payment with a receipt number can be reversed."
     if payment.reversals.exclude(status=Payout.Status.FAILED).exists():
         return "This payment has already been reversed (or a reversal is in progress)."
     available = wallet.balance(payment.payer, wallet.Account.AVAILABLE)
     if available < payment.amount:
         return (f"The payer's available balance is {wallet._money(available)}, less than the "
-                f"{wallet._money(payment.amount)} paid. Money protected in a deal can't be reversed; "
-                "refund the deal first.")
+                f"{wallet._money(payment.amount)} paid. Money protected in a deal can't be reversed. "
+                "Refund the deal first (Disputes → decide → refund), then reverse.")
     return None
 
 
@@ -403,7 +410,7 @@ def reverse_payment(payment, *, staff_user, reason=""):
         payout = Payout.objects.create(
             kind=Payout.Kind.REVERSAL, reverses=payment, transaction=payment.transaction,
             recipient=payment.payer, phone_number=payment.phone_number, amount=payment.amount,
-            provider=reversal_mode(), reason=(reason or "").strip()[:200], handled_by=staff_user,
+            provider=reversal_mode(payment), reason=(reason or "").strip()[:200], handled_by=staff_user,
         )
         wallet.start_reversal(payout)
         logger.info("Reversal %s of payment %s (KES %s) requested by %s.",

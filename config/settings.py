@@ -96,11 +96,9 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # ---------------------------------------------------------------------------
-# Database — PostgreSQL is the target. In production, hosting platforms
-# (Render) provide a single DATABASE_URL, which takes precedence.
-# SQLite is allowed only as a temporary local fallback (DB_ENGINE=sqlite).
+# Database — PostgreSQL only. On Render, DATABASE_URL (from the Render
+# PostgreSQL database) takes precedence; locally the DB_* variables are used.
 # ---------------------------------------------------------------------------
-DB_ENGINE = env("DB_ENGINE", "postgresql")
 if env("DATABASE_URL"):
     DATABASES = {
         "default": dj_database_url.parse(
@@ -108,13 +106,6 @@ if env("DATABASE_URL"):
             conn_max_age=600,
             conn_health_checks=True,
         )
-    }
-elif DB_ENGINE == "sqlite":
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
-        }
     }
 else:
     DATABASES = {
@@ -154,7 +145,7 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 # Vite builds with base "/static/", so its assets live in dist/ and are
 # collected/served as ordinary Django static files.
-STATICFILES_DIRS = [d for d in [BASE_DIR / "static", FRONTEND_DIST] if d.exists()]
+STATICFILES_DIRS = [FRONTEND_DIST] if FRONTEND_DIST.exists() else []
 
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

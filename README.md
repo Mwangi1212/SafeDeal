@@ -23,7 +23,7 @@ One Django project is the whole application:
 | URL        | Served by                                  |
 |------------|--------------------------------------------|
 | `/api/…`   | Django REST Framework (JSON API)           |
-| `/admin/…` | Django admin (staff, dispute review)       |
+| `/admin/…` | Django admin (superusers only: disputes, refunds, reversals) |
 | `/static/…`| Built React assets + Django static files   |
 | everything else | The React single-page app (`index.html`), routed by React Router |
 
@@ -492,23 +492,52 @@ reach those endpoints. For live payments set `MPESA_ENV=production` with
 your own paybill/till and credentials from Safaricom. **Before handling
 real money, get legal advice on holding funds for others in Kenya.**
 
+### Who can open the admin
+
+Only **superusers** can open `/admin/` or reverse a payment: the admin moves
+real money. "Staff" status alone is not enough. The superuser is the account
+in `DJANGO_SUPERUSER_EMAIL` (created or promoted on start, see Deployment).
+Don't tick *Superuser status* for anyone else.
+
+### Disputes: feedback, refunds and reversals
+
+In the admin, open *Disputes* → the dispute. At the bottom (*Review*):
+
+- **Feedback:** type in *Message / feedback* and save. Both sides see it in
+  the dispute thread on the website and get a notification. The *Staff
+  note* is internal and never shown to them.
+- **Refund to wallet:** decision *Resolve: refund the buyer to their SafeDeal
+  wallet*, with an explanation. The buyer can then withdraw it.
+- **Refund to M-Pesa:** decision *Resolve: refund the buyer and send it back
+  to their M-Pesa*. The refund goes to the wallet and is then reversed to the
+  number the buyer paid from. If the deal was paid from the wallet (no M-Pesa
+  receipt), the money stays in the wallet and the admin says why.
+- **Release:** decision *Resolve: release the payment to the seller*.
+
+The dispute page shows the buyer's payment (M-Pesa, wallet or test mode, and
+the receipt). Before dispatch, the seller can also refund the buyer
+themselves from the deal page. After dispatch, refunds go through a dispute.
+
 ### Reversals (sending a payment back)
 
-Staff can send an M-Pesa payment back to the number it came from with
+Superusers can send an M-Pesa payment back to the number it came from with
 Daraja's Transaction Reversal API. Only money sitting in the payer's
 **available** balance can be reversed: a deposit they haven't spent, a
 refunded deal or a late payment. Money protected in a live deal can't be:
 refund the deal first, which puts it in the buyer's available balance.
 
 - **Admin:** *Payments* → tick the payment → type a reason → action
-  *Reverse on M-Pesa* → **Go**.
-- **API (staff session only):** `POST /api/payments/<id>/reverse/`
+  *Reverse on M-Pesa* → **Go**. The *Reversible?* column says whether a
+  payment can be reversed now, and if not, why.
+- **API (superuser session only):** `POST /api/payments/<id>/reverse/`
   with `{"reason": "…"}`.
 
 The money is set aside (shown as "withdrawing" in the payer's wallet) until
 Safaricom answers at `…/callbacks/<secret>/reversal/result/`; on failure or
 timeout it returns to the available balance and the reversal can be tried
-again. A payment is reversed at most once, always in full.
+again. A payment is reversed at most once, always in full. A test-mode
+payment (receipt starting `SIM`) is reversed in test mode:
+it never reached Safaricom, so nothing is sent there.
 
 Settings: `MPESA_REVERSAL_INITIATOR` and `MPESA_REVERSAL_SECURITY_CREDENTIAL`,
 an API user of the paybill/till in `MPESA_SHORTCODE` with the *Org Reversals
@@ -585,7 +614,7 @@ payments on Render, add the `MPESA_*` variables from `.env.production.example`.
 .venv/bin/python manage.py test
 ```
 
-The suite (234 tests) covers sign-in, roles, the deal rules and deadlines,
+The suite (240 tests) covers sign-in, roles, the deal rules and deadlines,
 seller invitations (only the invited email can accept, once, before
 expiry; decline; expiry), cancellation emails without duplicates, the fee,
 M-Pesa payments and withdrawals, the ledger always balancing, share links,

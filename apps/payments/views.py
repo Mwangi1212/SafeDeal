@@ -30,7 +30,7 @@ from django.utils.crypto import constant_time_compare
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import serializers, status
-from rest_framework.permissions import AllowAny, IsAdminUser
+from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -95,8 +95,15 @@ class SimulatePaymentView(APIView):
         return deal_response(request, payment.transaction)
 
 
+class IsSuperuser(BasePermission):
+    """Reversals move real money: superusers only, like the admin."""
+
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_active and request.user.is_superuser)
+
+
 class ReversePaymentView(APIView):
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsSuperuser]
 
     def post(self, request, pk):
         payment = get_object_or_404(Payment, reference=pk)

@@ -89,7 +89,7 @@ export default function UserMenu({ user, onLogout }) {
               <i className="bi bi-arrow-left-right" aria-hidden="true" />My transactions
             </Link>
           </li>
-          {user?.is_staff && (
+          {user?.is_admin && (
             <li>
               {/* Served by Django, not React: a real page load. */}
               <a href="/admin/" className="sd-user-menu__item">

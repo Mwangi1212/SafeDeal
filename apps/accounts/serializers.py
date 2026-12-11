@@ -41,12 +41,14 @@ class UserSerializer(serializers.ModelSerializer):
 
     full_name = serializers.CharField(source="get_full_name", read_only=True)
     role_label = serializers.CharField(source="get_role_display", read_only=True)
+    # Can open the admin (superusers only, see config/urls.py).
+    is_admin = serializers.BooleanField(source="is_superuser", read_only=True)
 
     class Meta:
         model = User
         fields = [
             "id", "email", "first_name", "last_name", "full_name", "phone_number",
-            "role", "role_label", "date_joined", "last_login", "is_staff",
+            "role", "role_label", "date_joined", "last_login", "is_admin",
         ]
         read_only_fields = fields
 

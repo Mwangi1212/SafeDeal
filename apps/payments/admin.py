@@ -11,6 +11,7 @@ services.check_can_reverse)."""
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ActionForm
+from django.utils.html import format_html
 
 from . import services
 from .models import Payment, Payout
@@ -24,16 +25,22 @@ class ReverseActionForm(ActionForm):
 class PaymentAdmin(admin.ModelAdmin):
     action_form = ReverseActionForm
     actions = ["reverse_on_mpesa"]
-    list_display = ["created_at", "transaction", "purpose", "payer", "amount", "status", "provider", "mpesa_receipt"]
+    list_display = ["created_at", "transaction", "purpose", "payer", "amount", "status", "provider", "mpesa_receipt",
+                    "can_reverse"]
     list_filter = ["status", "provider"]
     search_fields = ["transaction__reference", "mpesa_receipt", "checkout_request_id", "payer__email"]
-    readonly_fields = [f.name for f in Payment._meta.fields]
+    readonly_fields = [f.name for f in Payment._meta.fields] + ["can_reverse"]
 
     def has_add_permission(self, request):
         return False
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+    @admin.display(description="Reversible?")
+    def can_reverse(self, obj):
+        problem = services.check_can_reverse(obj)
+        return "Yes" if problem is None else format_html("No: {}", problem)
 
     @admin.action(description="Reverse on M-Pesa (send the money back to the payer)")
     def reverse_on_mpesa(self, request, queryset):
