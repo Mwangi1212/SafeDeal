@@ -427,8 +427,7 @@ buyer paying a deal, or anyone depositing into their wallet) and **Payouts**
 (releases, refunds and withdrawals), both visible in the admin.
 
 **Payments are taken by STK Push only**: the M-Pesa PIN prompt on the
-payer's phone. There is no paybill/till number for customers to type in
-and no C2B.
+payer's phone.
 
 1. **Paying in (STK Push).** The buyer clicks *Pay* on the deal page; the
    server asks Safaricom to show an M-Pesa PIN prompt on the buyer's phone.
@@ -544,8 +543,8 @@ waits in *Payouts*: do it on the M-Pesa org portal, then enter the receipt.
 
 ## Look and feel
 
-The design is warm and hand-made rather than glossy: a cream background,
-flat solid colours (no glows or gradient text), **Fraunces** (a serif) for
+The design is warm and hand-made: a cream background, flat solid colours,
+**Fraunces** (a serif) for
 headings and **Inter** for body text. Tokens are in
 `frontend/src/styles/theme.css`; shared styling in `styles/polish.css`.
 
@@ -553,8 +552,7 @@ headings and **Inter** for body text. Tokens are in
   letter, then the tagline *"Your money is safe until your deal is done."*
   Below: a buyer–seller chat example, "Sound familiar?" notes, how it works,
   sections for buyers and sellers, and the fee.
-- Wording on the wallet and payment screens is kept short, and there are no
-  (i) info icons.
+- Wording on the wallet and payment screens is kept short.
 - Shared links (home page, deal, `/pay`, `/join`) get Open Graph previews,
   added server-side in `config/views.py`.
 
