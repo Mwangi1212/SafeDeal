@@ -37,7 +37,7 @@ const ACTION_ICON = {
 }
 
 const NAIROBI = 'Africa/Nairobi'
-const DAY_KEY = new Intl.DateTimeFormat('en-CA', { timeZone: NAIROBI }) // YYYY-MM-DD
+const DAY_KEY = new Intl.DateTimeFormat('en-CA', { timeZone: NAIROBI })
 const DAY_LABEL = new Intl.DateTimeFormat('en-KE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: NAIROBI })
 const TIME = new Intl.DateTimeFormat('en-KE', { hour: 'numeric', minute: '2-digit', timeZone: NAIROBI })
 
@@ -62,7 +62,7 @@ function whoDidIt(event) {
   const by = event.by.toLowerCase()
   if (by === event.deal.my_side) return 'by you'
   if (by === 'buyer' || by === 'seller' || by === 'agent') return `by the ${by}`
-  return event.by // "SafeDeal", "SafeDeal staff"
+  return event.by
 }
 
 function Entry({ event }) {

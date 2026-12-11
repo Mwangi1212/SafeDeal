@@ -9,7 +9,7 @@ from apps.payments.models import Payment, Payout
 
 from .models import Transaction, TransactionEvent
 
-HIDDEN = {"invite_token", "seller_invite_token"}  # working links: never shown, even to staff
+HIDDEN = {"invite_token", "seller_invite_token"}
 
 
 class ReadOnlyInline(admin.TabularInline):

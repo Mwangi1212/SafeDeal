@@ -96,7 +96,7 @@ class DisputeAdmin(admin.ModelAdmin):
     inlines = [MessageInline]
 
     def has_add_permission(self, request):
-        return False  # disputes are opened by buyers and sellers
+        return False
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -125,7 +125,7 @@ class DisputeAdmin(admin.ModelAdmin):
         decision = form.cleaned_data.get("decision")
         text = form.cleaned_data.get("message", "").strip()
         if not decision and text:
-            decision = "reply"  # a typed message is never silently dropped
+            decision = "reply"
         actions = {
             "reply": lambda: services.staff_message(obj, request.user, text),
             "start_review": lambda: services.start_review(obj, request.user),

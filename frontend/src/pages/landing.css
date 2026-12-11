@@ -6,7 +6,7 @@
   overflow: hidden;
   padding: clamp(3rem, 7vw, 5.5rem) 0 clamp(3.5rem, 8vw, 6.5rem);
   background: var(--sd-ivory);
-  isolation: isolate; /* keeps the glows below behind the hero content only */
+  isolation: isolate;
 }
 /* Two soft glows that drift slowly behind the hero: beige top-right, a faint
  * orange bottom-left. They sit behind the content (z-index -1) and move only
@@ -58,7 +58,7 @@
   animation: sd-ring-draw 0.9s ease-out both;
 }
 .sd-hero-brand .sd-logo-ring--accent { animation-delay: 0.35s; }
-.sd-hero-brand path.sd-logo-ring { animation-delay: 0.7s; } /* the over-under link */
+.sd-hero-brand path.sd-logo-ring { animation-delay: 0.7s; }
 @keyframes sd-ring-draw {
   from { stroke-dashoffset: 63; }
   to { stroke-dashoffset: 0; }
@@ -74,7 +74,7 @@
 /* "Deal" in brand orange: large bold text, 3.5:1 on ivory (large text needs 3:1). */
 .sd-hero-brand-word .is-accent { color: var(--sd-orange); }
 .sd-hero-brand-word > span {
-  display: inline-block; /* needed so each letter can move on its own */
+  display: inline-block;
   animation: sd-letter-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: calc(0.55s + var(--sd-i) * 0.06s);
 }
@@ -256,19 +256,19 @@
 .sd-hero-token.is-ship { animation-name: sd-token-ship; }
 .sd-hero-token.is-release { animation-name: sd-token-release; }
 
-@keyframes sd-token-pay {     /* buyer -> SafeDeal */
+@keyframes sd-token-pay {
   0% { left: 0; opacity: 0; }
   15% { opacity: 1; }
   80% { left: 50%; opacity: 1; transform: translate(-50%, -50%) scale(1); }
   100% { left: 50%; opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
 }
-@keyframes sd-token-ship {    /* seller -> buyer, passing over the shield */
+@keyframes sd-token-ship {
   0% { left: 100%; opacity: 0; }
   12% { opacity: 1; }
   88% { opacity: 1; }
   100% { left: 0; opacity: 0; }
 }
-@keyframes sd-token-release { /* SafeDeal -> seller */
+@keyframes sd-token-release {
   0% { left: 50%; opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
   20% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   85% { opacity: 1; }
@@ -462,7 +462,7 @@
 }
 .sd-lifecycle li { display: flex; align-items: center; gap: 0.5rem; }
 .sd-lifecycle li:not(:last-child)::after {
-  content: '\F285'; /* bootstrap-icons chevron-right */
+  content: '\F285';
   font-family: 'bootstrap-icons';
   color: var(--sd-text-muted);
   font-size: 0.8rem;

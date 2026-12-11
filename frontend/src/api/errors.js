@@ -37,7 +37,7 @@ export function parseApiError(error) {
   const fieldErrors = {}
   for (const [key, value] of Object.entries(data)) {
     const message = Array.isArray(value) ? value.join(' ') : String(value)
-    if (key === 'code' || key === 'retry_after') continue // machine-readable extras, not messages
+    if (key === 'code' || key === 'retry_after') continue
     if (key === 'detail' || key === 'non_field_errors') formError = message
     else fieldErrors[key] = message
   }

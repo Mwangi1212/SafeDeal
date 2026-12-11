@@ -63,9 +63,9 @@ def _post(url, data, headers, timeout):
 
 def _describe(body):
     error = body.get("error")
-    if isinstance(error, dict):  # Gmail API style
+    if isinstance(error, dict):
         return f"{error.get('status', '')} {error.get('message', '')}".strip()
-    if error:  # OAuth token endpoint style
+    if error:
         return f"{error}: {body.get('error_description', '')}".strip(": ")
     return "unknown error"
 
@@ -131,7 +131,7 @@ class GmailAPIBackend(BaseEmailBackend):
             }
             status, body = _post(SEND_URL, payload, headers, self.timeout)
             if status == 401 and attempt == 1:
-                _forget_token()  # token revoked early; get a fresh one once
+                _forget_token()
                 continue
             if status != 200:
                 raise GmailAPIError(f"Gmail API refused the message ({status}): {_describe(body)}")

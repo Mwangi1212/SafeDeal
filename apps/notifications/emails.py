@@ -44,7 +44,7 @@ def _send(kind, deal, to, subject, template, context):
     message.attach_alternative(html, "text/html")
     try:
         message.send(fail_silently=False)
-    except Exception as error:  # mail server down, credentials wrong…
+    except Exception as error:
         logger.exception("Could not send %s email for %s.", kind, deal.reference)
         EmailLog.objects.filter(pk=log.pk).update(error=str(error)[:300])
         return False
@@ -87,7 +87,7 @@ def send_cancellation(deal_id):
     for user in (deal.buyer, deal.seller, deal.created_by):
         if user is not None and user.email:
             recipients[user.email.lower()] = user.first_name
-    invitation = getattr(deal, "seller_invitation", None)  # reverse one-to-one: missing = None
+    invitation = getattr(deal, "seller_invitation", None)
     if invitation and not deal.seller_id:
         recipients.setdefault(invitation.email.lower(), invitation.name.split(" ")[0])
     for email, first_name in recipients.items():

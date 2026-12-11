@@ -99,7 +99,7 @@ export default function VerifyCodePage() {
     const digits = e.target.value.replace(/\D/g, '').slice(0, 6)
     setCode(digits)
     setError('')
-    if (digits.length === 6) submit(digits) // typed or pasted the whole code
+    if (digits.length === 6) submit(digits)
   }
 
   const resend = async () => {

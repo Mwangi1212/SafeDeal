@@ -49,7 +49,7 @@ class ActivityTests(DealTestCase):
         other_seller = self.make_user("seller")
         self.create(other_seller)
         res = self.client_for(self.buyer).get("/api/transactions/activity/")
-        self.assertEqual(res.data["count"], 2)  # created + accepted, not the other deal
-        self.assertEqual(res.data["results"][0]["action"], "accepted")  # newest first
+        self.assertEqual(res.data["count"], 2)
+        self.assertEqual(res.data["results"][0]["action"], "accepted")
         self.assertEqual(res.data["results"][0]["deal"]["reference"], ref)
         self.assertEqual(res.data["results"][0]["deal"]["my_side"], "buyer")

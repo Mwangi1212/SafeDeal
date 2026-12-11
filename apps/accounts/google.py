@@ -53,7 +53,7 @@ class GoogleAuthError(Exception):
 
 @dataclass
 class GoogleProfile:
-    sub: str  # Google's permanent ID for the person (emails can change; this can't)
+    sub: str
     email: str
     first_name: str
     last_name: str
@@ -93,7 +93,7 @@ def verify_token(credential):
         # Bad signature, wrong audience, expired, malformed...
         logger.info("Rejected a Google sign-in token.")
         raise GoogleAuthError("We couldn't confirm your Google sign-in. Please try again.") from None
-    except Exception:  # network trouble fetching Google's public keys
+    except Exception:
         logger.exception("Could not verify a Google sign-in token.")
         raise GoogleAuthError("Google sign-in is unavailable right now. Please try again shortly.") from None
 
@@ -169,7 +169,7 @@ def create_account(profile, *, first_name, last_name, phone_number, role):
         with transaction.atomic():
             user = User.objects.create_user(
                 email=profile.email,
-                password=None,  # unusable password
+                password=None,
                 first_name=first_name,
                 last_name=last_name,
                 phone_number=phone_number,
@@ -183,5 +183,5 @@ def create_account(profile, *, first_name, last_name, phone_number, role):
         raise GoogleAuthError("This account or phone number was just registered. Please sign in instead.") from None
     from apps.transactions.services import link_seller_invitations
 
-    link_seller_invitations(user)  # deals a buyer sent to this email before they joined
+    link_seller_invitations(user)
     return user

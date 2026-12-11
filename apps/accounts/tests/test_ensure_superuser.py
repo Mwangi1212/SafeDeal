@@ -55,4 +55,4 @@ class EnsureSuperuserTests(TestCase):
         run(DJANGO_SUPERUSER_EMAIL="boss@example.com", DJANGO_SUPERUSER_PROMOTE="true")
         user = User.objects.get()
         self.assertTrue(user.is_staff and user.is_superuser)
-        self.assertTrue(user.check_password("old-Password-123"))  # password untouched
+        self.assertTrue(user.check_password("old-Password-123"))

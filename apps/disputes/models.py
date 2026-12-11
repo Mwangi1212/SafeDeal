@@ -63,7 +63,7 @@ class Dispute(models.Model):
 
     status = models.CharField(max_length=20, choices=DisputeStatus.choices, default=DisputeStatus.OPEN,
                               db_index=True)
-    resolution_note = models.TextField(max_length=2000, blank=True)  # shown to both sides
+    resolution_note = models.TextField(max_length=2000, blank=True)
     resolved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
     )

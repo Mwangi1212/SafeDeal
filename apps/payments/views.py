@@ -88,7 +88,7 @@ class SimulatePaymentView(APIView):
             payment = services.simulate_result(request.user, payment, bool(request.data.get("approve")))
         except services.PaymentError as error:
             return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
-        if payment.transaction_id is None:  # a deposit: answer with the payment and the new balances
+        if payment.transaction_id is None:
             from apps.wallet.views import summary_data
 
             return Response({"payment": PaymentSerializer(payment).data, "wallet": summary_data(request.user)})
@@ -189,7 +189,7 @@ def _reversal_for(result):
 
 class ReversalResultView(MpesaCallbackView):
     def handle(self, body):
-        parsed = mpesa.parse_b2c_result(body)  # same shape as a B2C result
+        parsed = mpesa.parse_b2c_result(body)
         payout = _reversal_for(body["Result"])
         if payout is None:
             logger.warning("Reversal result for an unknown conversation %s.", parsed["conversation_id"])

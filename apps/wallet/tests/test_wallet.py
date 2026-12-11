@@ -23,7 +23,7 @@ class WalletTests(DealTestCase):
         return self.client_for(self.buyer).post(f"/api/transactions/{ref}/confirm/").json()
 
     def tearDown(self):
-        services.assert_ledger_balances()  # after every test, the books add up to zero
+        services.assert_ledger_balances()
 
     def test_new_wallet_is_empty(self):
         w = self.wallet(self.buyer)
@@ -51,7 +51,7 @@ class WalletTests(DealTestCase):
         deal = self.finish(ref)
         self.assertEqual(deal["status"], "completed")
         actions = [e["action"] for e in deal["timeline"]]
-        self.assertEqual(actions[-2:], ["released", "payout_sent"])  # release pending, then confirmed
+        self.assertEqual(actions[-2:], ["released", "payout_sent"])
         seller = self.wallet(self.seller)
         self.assertEqual((seller["available"], seller["released_to_me"], seller["incoming_protected"]),
                          ("45000.00", "45000.00", "0.00"))
@@ -77,7 +77,7 @@ class WalletTests(DealTestCase):
         client.post(f"/api/payments/{payment['id']}/simulate/", {"approve": False}, format="json")
         history = client.get("/api/wallet/history/").json()["results"]
         self.assertEqual(history[0]["kind"], "payment_failed")
-        self.assertEqual(history[0]["changes"], [])  # no money moved
+        self.assertEqual(history[0]["changes"], [])
 
     def test_withdraw_only_available_money_to_own_number(self):
         self.finish(self.paid_deal())

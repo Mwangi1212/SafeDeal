@@ -72,7 +72,7 @@ def reset_password(*, uid, token, new_password):
     if not default_token_generator.check_token(user, token):
         raise InvalidResetLink()
 
-    password_validation.validate_password(new_password, user=user)  # raises DjangoValidationError
+    password_validation.validate_password(new_password, user=user)
     user.set_password(new_password)
     user.save(update_fields=["password"])
     return user

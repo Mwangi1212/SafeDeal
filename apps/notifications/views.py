@@ -31,7 +31,7 @@ class UnreadCountView(APIView):
 
 class MarkReadView(APIView):
     def post(self, request, pk):
-        services.mark_read(request.user, pk)  # someone else's id simply changes nothing
+        services.mark_read(request.user, pk)
         return Response({"unread": services.unread_count(request.user)})
 
 

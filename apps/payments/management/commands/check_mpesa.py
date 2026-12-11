@@ -83,7 +83,7 @@ class Command(BaseCommand):
         except mpesa.MpesaError as error:
             self.bad(f"STK Push: {error}")
             return
-        except Exception as error:  # a badly written number
+        except Exception as error:
             self.bad(f"Phone number: {error}")
             return
         self.ok(f"Prompt sent (CheckoutRequestID {result['checkout_request_id']}). Check your phone.")

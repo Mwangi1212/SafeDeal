@@ -45,7 +45,7 @@ def check_can_open(user, deal):
     side = deal.side_of(user)
     if not side:
         return "Only the buyer or the seller can open a dispute on this deal."
-    if getattr(deal, "dispute", None) is not None:  # reverse one-to-one; missing = none yet
+    if getattr(deal, "dispute", None) is not None:
         return "A dispute has already been opened on this deal."
     if not deal.can_move_to(TransactionStatus.DISPUTED):
         if deal.status in {TransactionStatus.PENDING_ACCEPTANCE, TransactionStatus.AWAITING_PAYMENT}:

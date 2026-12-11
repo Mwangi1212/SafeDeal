@@ -20,7 +20,7 @@ export default function useHiddenBalance() {
   useEffect(() => {
     const sync = () => setHidden(read())
     window.addEventListener(EVENT, sync)
-    window.addEventListener('storage', sync) // other tabs
+    window.addEventListener('storage', sync)
     return () => { window.removeEventListener(EVENT, sync); window.removeEventListener('storage', sync) }
   }, [])
 

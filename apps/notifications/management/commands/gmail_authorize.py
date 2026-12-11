@@ -74,7 +74,7 @@ class Command(BaseCommand):
             "response_type": "code",
             "scope": SCOPES,
             "access_type": "offline",
-            "prompt": "consent",  # always return a refresh token
+            "prompt": "consent",
             "state": state,
             "code_challenge": challenge,
             "code_challenge_method": "S256",

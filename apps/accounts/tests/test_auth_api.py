@@ -23,7 +23,7 @@ def make_user(email="amina@example.com", password=PASSWORD, **extra):
 
 class AuthTestCase(TestCase):
     def setUp(self):
-        cache.clear()  # reset rate-limit counters between tests
+        cache.clear()
         self.client = APIClient()
 
 
@@ -50,7 +50,7 @@ class RegisterTests(AuthTestCase):
         self.assertEqual(res.json()["verification"]["email"], "b•••@example.com")
         self.assertEqual(mail.outbox[-1].to, ["brian@example.com"])
         session = self.client.get("/api/auth/session/").json()
-        self.assertFalse(session["is_authenticated"])  # not yet!
+        self.assertFalse(session["is_authenticated"])
         self.assertEqual(session["pending_verification"]["purpose"], "verify_email")
         self.assertFalse(User.objects.get(email="brian@example.com").email_verified)
 
@@ -375,7 +375,7 @@ class PhoneAndRoleTests(AuthTestCase):
         self.assertEqual(user.role, "buyer")
 
     def test_account_without_role_can_choose_once(self):
-        user = make_user(phone_number="+254700000003")  # older account, role ""
+        user = make_user(phone_number="+254700000003")
         self.client.force_authenticate(user)
         res = self.client.patch("/api/accounts/profile/", {"role": "agent"}, format="json")
         self.assertEqual(res.status_code, 200, res.json())

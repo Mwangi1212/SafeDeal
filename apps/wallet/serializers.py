@@ -32,7 +32,7 @@ class HistorySerializer(serializers.ModelSerializer):
     def get_changes(self, journal):
         user = self.context["request"].user
         changes = {}
-        for entry in journal.entries.all():  # prefetched
+        for entry in journal.entries.all():
             if entry.user_id == user.pk and entry.account in USER_ACCOUNTS:
                 changes[entry.account] = changes.get(entry.account, 0) + entry.amount
         return [

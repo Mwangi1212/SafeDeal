@@ -38,7 +38,7 @@ class ShareLinkTests(DealTestCase):
         self.assertEqual(res.status_code, 201, res.content)
         data = res.json()
         self.assertEqual((data["status"], data["my_role"]), ("pending_acceptance", "buyer"))
-        self.assertEqual(data["invite_links"], [])  # it goes straight to the seller
+        self.assertEqual(data["invite_links"], [])
         self.assertTrue(Notification.objects.filter(user=self.seller, title__startswith="New deal from").exists())
 
         seller_view = self.client_for(self.seller).get(f"/api/transactions/{data['reference']}/").json()

@@ -58,7 +58,7 @@ def share_code(user):
         try:
             with db_transaction.atomic():
                 User.objects.filter(pk=user.pk, share_code__isnull=True).update(share_code=code)
-        except IntegrityError:  # someone else already has this code: try another
+        except IntegrityError:
             continue
         user.refresh_from_db(fields=["share_code"])
         return user.share_code
@@ -109,7 +109,7 @@ def start_deal(buyer, owner, **terms):
     if problem:
         raise services.DealError(problem)
     for key in ("seller_name", "seller_email", "seller_phone", "fee_payer"):
-        terms.pop(key, None)  # the seller is the link's owner; the buyer pays the fee
+        terms.pop(key, None)
     clean = services.clean_terms(**terms)
     name = buyer.get_full_name() or "A buyer"
     if owner.role == User.Role.SELLER:

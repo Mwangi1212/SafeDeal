@@ -45,7 +45,7 @@ class DealTestCase(TestCase):
     def create(self, user=None, **overrides):
         user = user or self.seller
         data = {**DEAL, **overrides}
-        if user.role == "buyer":  # buyers name the seller they invite (Seller Details)
+        if user.role == "buyer":
             data = {"seller_name": "Brian Seller", "seller_email": "invited-seller@example.com", **data}
         return self.client_for(user).post("/api/transactions/", data, format="json")
 
@@ -80,7 +80,7 @@ class FeeTests(TestCase):
         # Whole shillings only (M-Pesa has no cents): 2.5% of 2499 = 62.475 -> 62 -> 31 + 31.
         f = fee_breakdown(Decimal("2499"), Decimal("2.5"), "split")
         self.assertEqual((f["fee"], f["buyer_fee"], f["seller_fee"]), (Decimal("62"), Decimal("31"), Decimal("31")))
-        f = fee_breakdown(Decimal("2700"), Decimal("2.5"), "split")  # 67.5 -> 68 -> 34 + 34
+        f = fee_breakdown(Decimal("2700"), Decimal("2.5"), "split")
         self.assertEqual(f["buyer_fee"] + f["seller_fee"], f["fee"])
 
 
@@ -193,7 +193,7 @@ class InvitationTests(DealTestCase):
         self.assertEqual(res.status_code, 400)
         self.assertIn("no longer open", res.json()["detail"])
         deal = Transaction.objects.get(reference=self.ref)
-        self.assertEqual(deal.status, "cancelled")  # the expiry is kept, not rolled back
+        self.assertEqual(deal.status, "cancelled")
         self.assertEqual(deal.events.last().action, "expired")
 
     def test_unknown_token_is_404(self):
@@ -242,7 +242,7 @@ class CancelAndExpiryTests(DealTestCase):
 class ListAndAuditTests(DealTestCase):
     def test_list_only_my_deals_and_filter(self):
         mine = self.create().json()["reference"]
-        self.create(self.make_user("seller"))  # someone else's
+        self.create(self.make_user("seller"))
         cancelled = self.create().json()["reference"]
         self.client_for(self.seller).post(f"/api/transactions/{cancelled}/cancel/")
         client = self.client_for(self.seller)
@@ -265,7 +265,7 @@ class ListAndAuditTests(DealTestCase):
         self.assertEqual(data["accept_hours"], 72)
         self.assertEqual(data["pay_hours"], 48)
         self.assertEqual(data["inspection_hours"], 48)
-        self.assertEqual(data["payment_mode"], "simulated")  # no M-Pesa keys in tests
+        self.assertEqual(data["payment_mode"], "simulated")
 
     def test_summary_counts(self):
         ref = self.create().json()["reference"]

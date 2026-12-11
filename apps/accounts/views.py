@@ -307,7 +307,7 @@ class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        logout(request)  # deletes the session server-side
+        logout(request)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

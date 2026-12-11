@@ -50,7 +50,7 @@ class GmailAPIBackendTests(SimpleTestCase):
         self.post.side_effect = [token_ok(), (200, {}), (200, {})]
         send_mail("a", "b", "a@gmail.com", ["x@example.com"])
         send_mail("a", "b", "a@gmail.com", ["x@example.com"])
-        self.assertEqual(self.post.call_count, 3)  # one token fetch, two sends
+        self.assertEqual(self.post.call_count, 3)
 
     def test_bcc_is_passed_as_header(self):
         self.post.side_effect = [token_ok(), (200, {})]

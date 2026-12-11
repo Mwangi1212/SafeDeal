@@ -55,7 +55,7 @@ from .models import Account, Journal, LedgerEntry
 
 logger = logging.getLogger(__name__)
 Kind = Journal.Kind
-MIN_WITHDRAWAL = Decimal("10")  # the smallest amount M-Pesa B2C sends
+MIN_WITHDRAWAL = Decimal("10")
 
 
 class WalletError(Exception):
@@ -204,7 +204,7 @@ def settle_payout(payout):
         return payout
     deal = deals.lock_deal(payout.transaction)
     payout.status = Payout.Status.SUCCESS
-    payout.mpesa_receipt = "SET" + secrets.token_hex(4).upper()  # settlement reference
+    payout.mpesa_receipt = "SET" + secrets.token_hex(4).upper()
     payout.result_desc = "Confirmed by the simulated settlement provider."
     payout.completed_at = timezone.now()
     payout.save()
@@ -379,8 +379,8 @@ def summary(user):
 
     return {
         "available": total(Account.AVAILABLE),
-        "protected": total(Account.ESCROW),          # my money held on deals I'm buying
-        "incoming_protected": incoming,                # held for me on deals I'm selling
+        "protected": total(Account.ESCROW),
+        "incoming_protected": incoming,
         "pending_releases": total(Account.RELEASE_PENDING),
         "pending_refunds": total(Account.REFUND_PENDING),
         "withdrawing": total(Account.WITHDRAWAL_PENDING),

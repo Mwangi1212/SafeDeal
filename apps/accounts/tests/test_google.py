@@ -21,7 +21,7 @@ def claims(**overrides):
 @override_settings(GOOGLE_CLIENT_ID=CLIENT_ID)
 class GoogleSignInTests(TestCase):
     def setUp(self):
-        cache.clear()  # rate limits
+        cache.clear()
         self.client = APIClient()
         patcher = mock.patch("apps.accounts.google.id_token.verify_oauth2_token", return_value=claims())
         self.verify = patcher.start()
@@ -63,7 +63,7 @@ class GoogleSignInTests(TestCase):
         user.refresh_from_db()
         self.assertEqual(user.google_sub, "google-123")
         self.assertTrue(user.email_verified)
-        self.assertFalse(user.email_codes.exists())  # no emailed code
+        self.assertFalse(user.email_codes.exists())
 
     def test_linked_account_found_by_google_id_even_if_email_changed(self):
         self.make_user(google_sub="google-123")

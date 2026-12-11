@@ -28,5 +28,5 @@ class RoutingTests(TestCase):
 
     def test_spa_catch_all_sets_csrf_cookie(self):
         res = self.client.get("/dashboard/buyer")
-        self.assertIn(res.status_code, (200, 503))  # 503 until the frontend is built
+        self.assertIn(res.status_code, (200, 503))
         self.assertIn("csrftoken", res.cookies)

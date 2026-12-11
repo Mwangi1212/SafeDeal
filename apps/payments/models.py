@@ -52,8 +52,8 @@ class Payment(models.Model):
         "transactions.Transaction", on_delete=models.PROTECT, null=True, blank=True, related_name="payments",
     )
     payer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="payments")
-    phone_number = models.CharField(max_length=16, blank=True)  # E.164; empty when paid from the wallet
-    amount = models.DecimalField(max_digits=12, decimal_places=2)  # whole KES
+    phone_number = models.CharField(max_length=16, blank=True)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
     provider = models.CharField(max_length=10, choices=Provider.choices)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
 
@@ -108,7 +108,7 @@ class Payout(models.Model):
     # For a reversal: why staff reversed it (shown to the payer).
     reason = models.CharField(max_length=200, blank=True)
     recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="payouts")
-    phone_number = models.CharField(max_length=16, blank=True)  # E.164
+    phone_number = models.CharField(max_length=16, blank=True)
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     provider = models.CharField(max_length=10, choices=Provider.choices)
     status = models.CharField(max_length=8, choices=Status.choices, default=Status.PENDING, db_index=True)

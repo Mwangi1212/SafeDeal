@@ -27,7 +27,7 @@ const SCRIPT_URL = 'https://accounts.google.com/gsi/client'
 let configPromise = null
 let scriptPromise = null
 let initializedFor = null
-const handlerRef = { current: null } // latest page's handler (Google keeps one callback)
+const handlerRef = { current: null }
 
 function loadConfig() {
   configPromise ??= fetchGoogleConfig().catch(() => { configPromise = null; return { client_id: null } })
@@ -82,7 +82,7 @@ export default function GoogleSignIn({ from = '/dashboard', role = '', text = 'c
       try {
         google = await loadScript()
       } catch {
-        return // blocked or offline: just don't show the button
+        return
       }
       if (!alive || !slot.current) return
       if (initializedFor !== clientId) {

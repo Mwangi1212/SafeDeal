@@ -179,7 +179,7 @@ class DisputeAdminTests(DealTestCase):
         reversal = dispute.transaction.payouts.get(kind="reversal")
         self.assertEqual((reversal.status, reversal.recipient), ("success", self.buyer))
         wallet = self.client_for(self.buyer).get("/api/wallet/").json()
-        self.assertEqual(wallet["available"], "0.00")  # it went back to M-Pesa, not left in the wallet
+        self.assertEqual(wallet["available"], "0.00")
 
     def test_only_superusers_can_open_the_admin(self):
         from django.test import Client

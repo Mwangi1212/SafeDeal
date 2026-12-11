@@ -53,7 +53,7 @@ class DealError(Exception):
 
 def rules():
     """The current limits and deadlines, for the frontend's form and help text."""
-    from apps.payments.services import payment_mode  # payments imports this module
+    from apps.payments.services import payment_mode
 
     return {
         "currency": "KES",
@@ -65,7 +65,7 @@ def rules():
         "inspection_hours": settings.TRANSACTION_INSPECTION_HOURS,
         "dispatch_days_min": settings.TRANSACTION_DISPATCH_DAYS_MIN,
         "dispatch_days_max": settings.TRANSACTION_DISPATCH_DAYS_MAX,
-        "fee_payer": FeePayer.BUYER,  # the buyer always pays SafeDeal's fee
+        "fee_payer": FeePayer.BUYER,
         "payment_mode": payment_mode(),
     }
 
@@ -141,7 +141,7 @@ def _handle_overdue(deal):
         notify_many(_everyone(deal), NotifyKind.DEAL, f"Deal closed: {deal.title}", note, _link(deal))
     elif deal.status == Status.AWAITING_PAYMENT:
         if _payment_in_progress(deal):
-            return  # the buyer is entering their PIN right now
+            return
         note = "Payment was not made in time."
         _transition(deal, Status.CANCELLED, None, Action.EXPIRED, note)
         notify_many(_everyone(deal), NotifyKind.DEAL, f"Deal closed: {deal.title}", note, _link(deal))
@@ -158,9 +158,9 @@ def process_if_overdue(deal):
         return deal
     with db_transaction.atomic():
         deal = _locked(deal)
-        if deal.is_overdue():  # still overdue after taking the lock
+        if deal.is_overdue():
             _handle_overdue(deal)
-    deal.refresh_from_db()  # a payout may have moved it on again
+    deal.refresh_from_db()
     return deal
 
 
@@ -326,7 +326,7 @@ def check_can_respond(user, deal, side):
         return "This invitation has expired."
     if deal.invited_user_id and side == Side.SELLER and user.pk != deal.invited_user_id:
         return "This deal was sent to a different seller."
-    invitation = getattr(deal, "seller_invitation", None)  # reverse one-to-one: missing = None
+    invitation = getattr(deal, "seller_invitation", None)
     if invitation and side == Side.SELLER and user.email.lower() != invitation.email.lower():
         return (f"This invitation was sent to {_mask_email(invitation.email)}. "
                 "Sign in with that email address to accept it.")
@@ -371,7 +371,7 @@ def _accept(user, deal, token):
         deal.seller = user
     note = f"Accepted by the {side.label.lower()}."
 
-    if deal.missing_sides():  # an agent's deal still waiting for the other person
+    if deal.missing_sides():
         deal.save()
         waiting = deal.missing_sides()[0].label.lower()
         _event(deal, Action.ACCEPTED, user, note=f"{note} Waiting for the {waiting}.")
@@ -549,7 +549,7 @@ def confirm_receipt(user, deal):
     """The buyer is happy: release the payment to the seller."""
     deal = _locked(deal)
     _must_be(user, deal, Side.BUYER, "confirm receipt")
-    if deal.status == Status.SHIPPED:  # confirmed without marking delivered first
+    if deal.status == Status.SHIPPED:
         _start_inspection(deal, user, "Received by the buyer.")
     if deal.status != Status.AWAITING_CONFIRMATION:
         raise DealError("You can confirm only after the item has been dispatched.")

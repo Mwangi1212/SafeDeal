@@ -60,7 +60,7 @@ def apply_deadlines(deals):
 
 
 def deal_response(request, deal, http_status=status.HTTP_200_OK):
-    deal = my_deals(request.user).get(pk=deal.pk)  # fresh copy, with everything it links to
+    deal = my_deals(request.user).get(pk=deal.pk)
     data = DealSerializer(deal, context={"request": request, "with_timeline": True}).data
     return Response(data, status=http_status)
 
@@ -78,7 +78,7 @@ def waiting_on(user, deal):
     """True when the deal's next step is this user's to take."""
     side = deal.side_of(user)
     if deal.status == S.PENDING_ACCEPTANCE:
-        return sharing.is_invited_seller(user, deal)  # a buyer's deal from my link
+        return sharing.is_invited_seller(user, deal)
     if deal.status == S.AWAITING_PAYMENT:
         return side == "buyer"
     if deal.status == S.AWAITING_DISPATCH:
@@ -130,7 +130,7 @@ class DealListCreateView(ListAPIView):
         return deals
 
     def list(self, request, *args, **kwargs):
-        apply_deadlines(self.get_queryset())  # move anything past its deadline on first
+        apply_deadlines(self.get_queryset())
         return super().list(request, *args, **kwargs)
 
     def post(self, request):

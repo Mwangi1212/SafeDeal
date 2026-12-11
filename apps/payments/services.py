@@ -118,7 +118,7 @@ def pending_payment(deal):
 def _mpesa_phone(phone_number):
     try:
         phone = normalize_phone(phone_number)
-        mpesa.msisdn(phone)  # must be a Kenyan mobile number
+        mpesa.msisdn(phone)
     except ValidationError as error:
         raise PaymentError(error.messages[0]) from None
     except mpesa.MpesaError as error:
@@ -164,7 +164,7 @@ def start_payment(user, deal, phone_number):
             raise PaymentError(problem)
         busy = pending_payment(deal)
         if busy:
-            return busy  # don't send a second prompt while one is open
+            return busy
 
         payment = Payment.objects.create(
             transaction=deal, payer=user, phone_number=phone,
@@ -232,7 +232,7 @@ def start_deposit(user, phone_number, amount):
         user = User.objects.select_for_update().get(pk=user.pk)
         busy = pending_deposit(user)
         if busy:
-            return busy  # one prompt at a time
+            return busy
         payment = Payment.objects.create(
             purpose=Payment.Purpose.DEPOSIT, transaction=None, payer=user, phone_number=phone,
             amount=amount, provider=payment_mode(),
@@ -254,11 +254,11 @@ def refresh_payment(payment):
     if age < QUERY_AFTER_SECONDS:
         return payment
     if not cache.add(f"stk-query-{payment.pk}", 1, QUERY_EVERY_SECONDS) and age <= ABANDON_AFTER_SECONDS:
-        return payment  # asked Safaricom a moment ago
+        return payment
     try:
         result = mpesa.stk_query(payment.checkout_request_id)
     except mpesa.MpesaError:
-        result = None  # couldn't ask: same as "no answer yet"
+        result = None
     if result is None:
         if age > ABANDON_AFTER_SECONDS:
             return finish_payment(payment, result_code=mpesa.RESULT_TIMEOUT,
@@ -289,7 +289,7 @@ def finish_payment(payment, *, result_code, result_desc="", receipt="", amount=N
         late_success = (result_code == mpesa.RESULT_SUCCESS and receipt and payment.provider == Provider.MPESA
                         and payment.status in (Payment.Status.FAILED, Payment.Status.CANCELLED))
         if not late_success:
-            if receipt and not payment.mpesa_receipt:  # the callback brings the receipt the query lacked
+            if receipt and not payment.mpesa_receipt:
                 payment.mpesa_receipt = receipt
                 payment.save(update_fields=["mpesa_receipt"])
             return payment
@@ -402,7 +402,7 @@ def check_can_reverse(payment):
 def reverse_payment(payment, *, staff_user, reason=""):
     """Send an M-Pesa payment back to the number it came from, in full."""
     with db_transaction.atomic():
-        User.objects.select_for_update().get(pk=payment.payer_id)  # one money move per payer at a time
+        User.objects.select_for_update().get(pk=payment.payer_id)
         payment = Payment.objects.select_for_update().get(pk=payment.pk)
         problem = check_can_reverse(payment)
         if problem:

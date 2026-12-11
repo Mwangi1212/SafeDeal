@@ -103,7 +103,7 @@ class ReversalTests(DealTestCase):
         payment = self.deposit(50000)
         ref = self.accepted_deal()
         res = self.client_for(self.buyer).post(f"/api/transactions/{ref}/pay-from-wallet/")
-        self.assertEqual(res.status_code, 200, res.content)  # most of it is now protected in a deal
+        self.assertEqual(res.status_code, 200, res.content)
         res, call = self.reverse(payment)
         self.assertEqual(res.status_code, 400)
         self.assertIn("available balance", res.json()["detail"])

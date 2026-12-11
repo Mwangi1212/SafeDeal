@@ -12,31 +12,31 @@
    * dashboard backgrounds. Ivory: the main page background.
    */
   --sd-espresso: #493126;
-  --sd-espresso-700: #5C4033;   /* hover / raised surfaces on espresso */
+  --sd-espresso-700: #5C4033;
   --sd-cocoa: #80543D;
-  --sd-orange: #C76B3D;         /* logo, highlights, focus rings, large accents */
+  --sd-orange: #C76B3D;
   --sd-beige: #E9D8C5;
   --sd-ivory: #FAF6F0;
   --sd-sage: #647B60;
-  --sd-white: #FFFFFF;          /* cards and forms sitting on ivory */
+  --sd-white: #FFFFFF;
 
   /* Burnt orange is a little too light for small white text (3.75:1; WCAG AA
    * needs 4.5:1). Buttons, links and small orange text use these deeper
    * shades of the same hue instead. */
-  --sd-orange-strong: #A9572F;  /* buttons, links, active states — 5.1:1 with white */
-  --sd-orange-deep: #94492A;    /* hover / pressed */
-  --sd-orange-light: #E8956A;   /* orange accents on espresso backgrounds */
+  --sd-orange-strong: #A9572F;
+  --sd-orange-deep: #94492A;
+  --sd-orange-light: #E8956A;
 
   /* ---- Text and lines -------------------------------------------------- */
   --sd-text: #352820;
   /* The brief's secondary text (#806F62) measures 4.47:1 on ivory and 3.5:1
    * on beige, just under AA, so muted text is one step darker. */
   --sd-text-muted: #6E5C50;
-  --sd-on-dark-muted: #C9B4A2;  /* secondary text on espresso */
+  --sd-on-dark-muted: #C9B4A2;
   --sd-border: #E5D9CD;
   /* Card edges can be faint, but the outline of a field people type into must
    * reach 3:1 against white (WCAG 1.4.11). #E5D9CD is only 1.4:1. */
-  --sd-border-strong: #9C8676;  /* 3.45:1 on white */
+  --sd-border-strong: #9C8676;
 
   /* ---- Status tones ----------------------------------------------------
    * Each tone has a base colour (dots, icons, filled buttons), a soft tint

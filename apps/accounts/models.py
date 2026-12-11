@@ -15,7 +15,7 @@ class UserManager(BaseUserManager):
             raise ValueError("An email address is required.")
         email = self.normalize_email(email).lower()
         user = self.model(email=email, **extra_fields)
-        user.set_password(password)  # hashed by Django; never stored in plain text
+        user.set_password(password)
         user.save(using=self._db)
         return user
 
@@ -113,7 +113,7 @@ class EmailCode(models.Model):
     code_hash = models.CharField(max_length=64)
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
-    attempts = models.PositiveSmallIntegerField(default=0)  # wrong guesses so far
+    attempts = models.PositiveSmallIntegerField(default=0)
     used_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:

@@ -40,11 +40,11 @@ def normalize_phone(raw):
     if not number:
         raise ValidationError("Enter your phone number.")
 
-    if number.startswith("00"):                      # 00 is "+" when dialling abroad
+    if number.startswith("00"):
         number = "+" + number[2:]
-    elif number.startswith("0") and len(number) == 10:   # Kenyan local: 07xx… / 01xx…
+    elif number.startswith("0") and len(number) == 10:
         number = "+" + KENYA_CODE + number[1:]
-    elif number.startswith(KENYA_CODE) and len(number) == 12:  # 2547xx… without the +
+    elif number.startswith(KENYA_CODE) and len(number) == 12:
         number = "+" + number
 
     if not E164.match(number):

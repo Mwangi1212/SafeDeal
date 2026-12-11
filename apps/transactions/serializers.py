@@ -168,7 +168,7 @@ class DealSerializer(serializers.ModelSerializer):
         if side:
             return side.value
         if sharing.is_invited_seller(self._user(), deal):
-            return "seller"  # sent to them from their link; not accepted yet
+            return "seller"
         return "agent"
 
     def get_fees(self, deal):
@@ -181,7 +181,7 @@ class DealSerializer(serializers.ModelSerializer):
         links = []
         if not deal.buyer_id:
             links.append({"side": "buyer", "url": f"{settings.SITE_URL}/deal/{deal.invite_token}"})
-        if not deal.seller_id and not deal.invited_user_id:  # a link-started deal goes to its seller directly
+        if not deal.seller_id and not deal.invited_user_id:
             token = deal.seller_invite_token if deal.is_agent_deal else deal.invite_token
             links.append({"side": "seller", "url": f"{settings.SITE_URL}/deal/{token}"})
         return links
@@ -189,7 +189,7 @@ class DealSerializer(serializers.ModelSerializer):
     def get_seller_invitation(self, deal):
         """The seller the buyer invited, and how the invitation stands. Only
         for the person who created the deal."""
-        invitation = getattr(deal, "seller_invitation", None)  # reverse one-to-one: missing = None
+        invitation = getattr(deal, "seller_invitation", None)
         if invitation is None or self._user().pk != deal.created_by_id:
             return None
         return {
@@ -206,7 +206,7 @@ class DealSerializer(serializers.ModelSerializer):
         return None
 
     def get_shipment(self, deal):
-        shipment = getattr(deal, "shipment", None)  # reverse one-to-one: missing = not dispatched
+        shipment = getattr(deal, "shipment", None)
         if shipment is None:
             return None
         return {
@@ -251,11 +251,11 @@ class DealSerializer(serializers.ModelSerializer):
         return deal.status == "awaiting_dispatch" and deal.side_of(self._user()) == Side.SELLER
 
     def get_dispute(self, deal):
-        dispute = getattr(deal, "dispute", None)  # reverse one-to-one: missing = no dispute
+        dispute = getattr(deal, "dispute", None)
         return {"reference": dispute.reference, "status": dispute.status} if dispute else None
 
     def get_can_dispute(self, deal):
-        from apps.disputes.services import check_can_open  # disputes imports this app
+        from apps.disputes.services import check_can_open
 
         return check_can_open(self._user(), deal) is None
 

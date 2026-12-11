@@ -82,7 +82,7 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.5em;
   text-align: center;
-  padding-left: 1.4rem; /* letter-spacing adds space after the last digit; balance it */
+  padding-left: 1.4rem;
 }
 .sd-code-input::placeholder { color: var(--sd-border-strong); letter-spacing: 0.5em; }
 .sd-code-resend { margin-top: 1.25rem; text-align: center; font-size: 0.9rem; color: var(--sd-text-muted); }

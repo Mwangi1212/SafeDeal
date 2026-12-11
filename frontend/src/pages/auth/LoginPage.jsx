@@ -22,7 +22,7 @@ export default function LoginPage() {
   const from = safeRedirect(location.state?.from ?? params.get('next'))
 
   const onSubmit = form.submit(async ({ email, password }) => {
-    await login(email, password) // password OK; a code has been emailed
+    await login(email, password)
     navigate('/verify', { state: { from } })
   })
 

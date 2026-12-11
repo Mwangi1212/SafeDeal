@@ -52,13 +52,13 @@ class InvitationWorkflowTests(DealTestCase):
         self.assertIn("invited you to a protected deal", message.subject)
         self.assertIn(f"/deal/{invitation.transaction.invite_token}", message.body)
         self.assertIn(data["reference"], message.body)
-        self.assertEqual(len(message.alternatives), 1)  # an HTML version too
+        self.assertEqual(len(message.alternatives), 1)
         # The buyer sees the invitation and its status; the timeline records it.
         self.assertEqual(data["seller_invitation"]["status"], "pending")
         self.assertEqual([e["action"] for e in data["timeline"]], ["created", "invited"])
 
     def test_buyer_always_pays_the_fee(self):
-        data = self.start(fee_payer="seller").json()  # an old client asking for the seller to pay
+        data = self.start(fee_payer="seller").json()
         self.assertEqual(data["fee_payer"], "buyer")
         self.assertEqual(data["fee_percent"], "0.50")
         self.assertEqual((data["fees"]["fee"], data["fees"]["buyer_pays"], data["fees"]["seller_receives"]),
@@ -115,7 +115,7 @@ class InvitationWorkflowTests(DealTestCase):
         view = self.client_for(seller).get(f"/api/transactions/{ref}/").json()
         self.assertEqual(view["my_role"], "seller")
         self.assertTrue(view["respond_token"])
-        self.assertEqual(User.objects.filter(email__iexact="akinyi@example.com").count(), 1)  # no duplicate account
+        self.assertEqual(User.objects.filter(email__iexact="akinyi@example.com").count(), 1)
 
     # --- Declining, expiry and cancellation emails ------------------------------------
 
@@ -178,7 +178,7 @@ class InvitationWorkflowTests(DealTestCase):
         stranger = self.make_user("buyer")
         self.assertEqual(self.client_for(stranger).get(f"/api/transactions/{ref}/").status_code, 404)
         token = Transaction.objects.get(reference=ref).invite_token
-        self.assertEqual(APIClient().get(f"/api/transactions/invite/{token}/").status_code, 403)  # sign-in needed
+        self.assertEqual(APIClient().get(f"/api/transactions/invite/{token}/").status_code, 403)
         page = APIClient().get(f"/deal/{token}")
         self.assertNotContains(page, DEAL["title"], status_code=page.status_code)
 
@@ -219,7 +219,7 @@ class SellerWithoutAccountTests(DealTestCase):
                                           last_name="Mutua", role="seller", phone_number="+254700111222")
         from apps.transactions.services import link_seller_invitations
 
-        self.assertEqual(link_seller_invitations(seller), 0)  # email not confirmed yet: nothing
+        self.assertEqual(link_seller_invitations(seller), 0)
         seller.email_verified = True
         seller.save()
         self.assertEqual(link_seller_invitations(seller), 1)

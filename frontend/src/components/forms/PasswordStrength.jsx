@@ -26,7 +26,7 @@ export function passwordScore(password, personal = []) {
   const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((re) => re.test(password)).length
   if (kinds >= 2) score += 1
   if (kinds >= 3) score += 1
-  if (password.length >= 18 && kinds >= 2) score += 1 // long passphrases are strong too
+  if (password.length >= 18 && kinds >= 2) score += 1
 
   const lower = password.toLowerCase()
   const mentionsYou = personal

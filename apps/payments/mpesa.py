@@ -268,7 +268,7 @@ def reversal(*, receipt, amount, remarks, result_url, timeout_url):
         "TransactionID": receipt,
         "Amount": int(amount),
         "ReceiverParty": settings.MPESA_SHORTCODE,
-        "RecieverIdentifierType": "11",  # sic: Daraja's own spelling
+        "RecieverIdentifierType": "11",
         "ResultURL": result_url,
         "QueueTimeOutURL": timeout_url,
         "Remarks": remarks[:100],

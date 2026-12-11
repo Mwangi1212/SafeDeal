@@ -52,7 +52,7 @@ class CodeError(Exception):
     def __init__(self, message=None, retry_after=None):
         super().__init__(message or self.message)
         self.message = message or self.message
-        self.retry_after = retry_after  # seconds, when waiting will help
+        self.retry_after = retry_after
 
 
 class WrongCode(CodeError):
@@ -195,7 +195,7 @@ def issue_code(user, purpose, *, reuse_recent=False):
     })
     try:
         send_mail(text["subject"], body, settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False)
-    except Exception:  # SMTP down, wrong password, provider refused…
+    except Exception:
         # Never pretend it was sent. The caller rolls the request back.
         logger.exception("Could not send %s code email to user %s", purpose, user.pk)
         raise EmailNotSent()
@@ -236,12 +236,12 @@ def check_code(user, purpose, code):
 
     latest.used_at = timezone.now()
     latest.save(update_fields=["used_at"])
-    if not user.email_verified:  # typing a code we emailed proves the address
+    if not user.email_verified:
         user.email_verified = True
         user.save(update_fields=["email_verified"])
         from apps.transactions.services import link_seller_invitations
 
-        link_seller_invitations(user)  # deals a buyer sent to this email before they joined
+        link_seller_invitations(user)
 
 
 # ---------------------------------------------------------------------------

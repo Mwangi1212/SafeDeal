@@ -129,9 +129,9 @@ class Transaction(models.Model):
     # --- Agreed terms (fixed once accepted) ---
     title = models.CharField(max_length=120)
     description = models.TextField(max_length=2000)
-    amount = models.DecimalField(max_digits=12, decimal_places=2)  # KES, the item price
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
     currency = models.CharField(max_length=3, default="KES", editable=False)
-    fee_percent = models.DecimalField(max_digits=5, decimal_places=2)  # copied from settings at creation
+    fee_percent = models.DecimalField(max_digits=5, decimal_places=2)
     fee_payer = models.CharField(max_length=6, choices=FeePayer.choices)
     fee_amount = models.DecimalField(max_digits=12, decimal_places=2)
     dispatch_days = models.PositiveSmallIntegerField(
@@ -168,12 +168,12 @@ class Transaction(models.Model):
     invited_user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="deal_invitations",
     )
-    accept_by = models.DateTimeField()           # invitation expires after this
+    accept_by = models.DateTimeField()
     accepted_at = models.DateTimeField(null=True, blank=True)
-    pay_by = models.DateTimeField(null=True, blank=True)  # set on acceptance
+    pay_by = models.DateTimeField(null=True, blank=True)
     paid_at = models.DateTimeField(null=True, blank=True)
-    dispatch_by = models.DateTimeField(null=True, blank=True)  # set when the payment is secured
-    confirm_by = models.DateTimeField(null=True, blank=True)   # end of the buyer's inspection time
+    dispatch_by = models.DateTimeField(null=True, blank=True)
+    confirm_by = models.DateTimeField(null=True, blank=True)
     closed_at = models.DateTimeField(null=True, blank=True)
     close_reason = models.CharField(max_length=300, blank=True)
 
@@ -315,7 +315,7 @@ class SellerInvitation(models.Model):
     transaction = models.OneToOneField(Transaction, on_delete=models.CASCADE, related_name="seller_invitation")
     name = models.CharField(max_length=150)
     email = models.EmailField()
-    phone_number = models.CharField(max_length=16, blank=True)  # E.164, optional
+    phone_number = models.CharField(max_length=16, blank=True)
     emailed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

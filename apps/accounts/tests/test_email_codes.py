@@ -122,13 +122,13 @@ class EmailCodeTests(AuthTestCase):
             self.assertEqual(self.client.post(RESEND).status_code, 200)
             second = emailed_code()
             if second != first:
-                self.assertEqual(self.verify(first).status_code, 400)  # old one retired
+                self.assertEqual(self.verify(first).status_code, 400)
             self.assertEqual(self.verify(second).status_code, 200)
 
     def test_signing_in_again_soon_after_gets_a_fresh_code(self):
         self.assertEqual(self.verify(self.start_login()).status_code, 200)
         self.client.post("/api/auth/logout/")
-        second = self.start_login()  # within the 60 s resend wait
+        second = self.start_login()
         self.assertEqual(len(mail.outbox), 2)
         self.assertGreater(self.client.get("/api/auth/session/").json()["pending_verification"]["expires_in"], 0)
         self.assertEqual(self.verify(second).status_code, 200)
@@ -170,7 +170,7 @@ class AdminLoginTests(AuthTestCase):
     def test_admin_password_post_cannot_sign_in(self):
         make_user(email="boss@example.com", is_staff=True, is_superuser=True)
         self.client.post("/admin/login/", {"username": "boss@example.com", "password": PASSWORD})
-        self.assertEqual(self.client.get("/admin/").status_code, 302)  # still sent to login
+        self.assertEqual(self.client.get("/admin/").status_code, 302)
 
     def test_next_cannot_point_to_another_site(self):
         res = self.client.get("/admin/login/?next=https://evil.example/")

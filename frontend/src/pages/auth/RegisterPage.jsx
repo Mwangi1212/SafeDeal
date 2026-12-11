@@ -76,7 +76,7 @@ export default function RegisterPage() {
     // Who invited them: ?ref= in the address, or the invite/deal link they
     // opened earlier in this visit (remembered by utils/referral.js).
     const referralCode = params.get('ref') || rememberedReferral()
-    await register(referralCode ? { ...data, referral_code: referralCode } : data) // a code has been emailed
+    await register(referralCode ? { ...data, referral_code: referralCode } : data)
     navigate('/verify', { state: { from: location.state?.from } })
   })
 

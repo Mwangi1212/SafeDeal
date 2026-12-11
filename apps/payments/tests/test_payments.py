@@ -38,7 +38,7 @@ class TestModePaymentTests(DealTestCase):
         payment = res.json()
         self.assertEqual(payment["status"], "pending")
         self.assertEqual(payment["provider"], "simulated")
-        self.assertEqual(payment["amount"], "45225.00")  # price + 0.5% fee, always paid by the buyer
+        self.assertEqual(payment["amount"], "45225.00")
         self.assertEqual(payment["phone"], "0712 *** 678")
 
         deal = self.client_buyer.post(f"/api/payments/{payment['id']}/simulate/", {"approve": True}, format="json").json()
@@ -60,7 +60,7 @@ class TestModePaymentTests(DealTestCase):
         self.client_buyer.post(f"/api/payments/{payment['id']}/simulate/", {"approve": False}, format="json")
         self.assertEqual(Payment.objects.get().status, "cancelled")
         self.assertEqual(Transaction.objects.get(reference=self.ref).status, "awaiting_payment")
-        self.assertEqual(self.start().status_code, 201)  # can try again
+        self.assertEqual(self.start().status_code, 201)
 
     def test_one_prompt_at_a_time(self):
         first = self.start().json()
@@ -117,7 +117,7 @@ class DeliveryTests(DealTestCase):
 
         payout = Payout.objects.get()
         self.assertEqual((payout.kind, payout.recipient, payout.status), ("release", self.seller, "success"))
-        self.assertEqual(payout.amount, Decimal("45000"))  # the buyer paid the fee
+        self.assertEqual(payout.amount, Decimal("45000"))
         seller_view = self.client_for(self.seller).get(self.url).json()
         self.assertEqual(seller_view["payment"]["payouts"][0]["status"], "success")
         self.assertEqual(seller_view["timeline"][-1]["action"], "payout_sent")
@@ -158,7 +158,7 @@ class DeliveryTests(DealTestCase):
         self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(res.json()["status"], "refunded")
         self.assertEqual(Payout.objects.get().kind, "refund")
-        self.dispatch()  # too late now
+        self.dispatch()
         self.assertEqual(Transaction.objects.get(reference=self.ref).status, "refunded")
 
     def test_escrow_settles_only_once(self):
@@ -274,7 +274,7 @@ class MpesaModeTests(DealTestCase):
         with mock.patch.object(mpesa, "stk_query", return_value=None):
             self.client_for(self.buyer).get(f"/api/payments/{payment['id']}/")
         self.assertEqual(Payment.objects.get().status, "failed")
-        self.callback(stk_body("ws_CO_1"))  # Safaricom: the buyer did pay
+        self.callback(stk_body("ws_CO_1"))
         self.assertEqual(Payment.objects.get().status, "success")
         self.assertEqual(Transaction.objects.get(reference=self.ref).status, "awaiting_dispatch")
 
@@ -298,7 +298,7 @@ class MpesaModeTests(DealTestCase):
         self.start()
         Transaction.objects.filter(reference=self.ref).update(status="cancelled")
         self.callback(stk_body("ws_CO_1"))
-        self.assertFalse(Payout.objects.exists())  # nothing sent anywhere
+        self.assertFalse(Payout.objects.exists())
         self.assertEqual(summary(self.buyer)["available"], Decimal("45225"))
 
     def complete_deal(self):
@@ -338,7 +338,7 @@ class MpesaModeTests(DealTestCase):
         payout = Payout.objects.get(kind="withdrawal")
         b2c.assert_called_once()
         self.assertEqual(b2c.call_args.kwargs["originator_id"], str(payout.reference))
-        self.assertEqual(b2c.call_args.kwargs["phone"], self.seller.phone_number)  # own number only
+        self.assertEqual(b2c.call_args.kwargs["phone"], self.seller.phone_number)
         self.assertEqual((payout.provider, payout.status, payout.conversation_id), ("mpesa", "pending", "AG_1"))
 
         body = {"Result": {"ResultType": 0, "ResultCode": 0, "ResultDesc": "ok",
@@ -438,7 +438,7 @@ class WalletDepositAndPayTests(DealTestCase):
 
     def test_pay_deal_from_wallet(self):
         res = self.buyer_client.post(f"/api/transactions/{self.ref}/pay-from-wallet/")
-        self.assertEqual(res.status_code, 400)  # nothing in the wallet yet
+        self.assertEqual(res.status_code, 400)
         self.assertIn("Your wallet has KES 0", res.json()["detail"])
 
         self.approve(self.deposit(50000).json()["id"])

@@ -167,11 +167,11 @@ from decimal import Decimal  # noqa: E402
 # SafeDeal's fee, always paid by the buyer on top of the price. Change it here
 # (or with the environment variable); the frontend reads it from the API.
 TRANSACTION_FEE_PERCENT = Decimal(env("TRANSACTION_FEE_PERCENT", "0.5"))
-TRANSACTION_MIN_AMOUNT = Decimal(env("TRANSACTION_MIN_AMOUNT", "10"))        # KES
-TRANSACTION_MAX_AMOUNT = Decimal(env("TRANSACTION_MAX_AMOUNT", "1000000"))    # KES
+TRANSACTION_MIN_AMOUNT = Decimal(env("TRANSACTION_MIN_AMOUNT", "10"))
+TRANSACTION_MAX_AMOUNT = Decimal(env("TRANSACTION_MAX_AMOUNT", "1000000"))
 # How long an invitation (link and email) stays valid before the deal expires.
 TRANSACTION_ACCEPT_HOURS = int(env("TRANSACTION_ACCEPT_HOURS", "72"))
-TRANSACTION_PAY_HOURS = int(env("TRANSACTION_PAY_HOURS", "48"))         # after acceptance
+TRANSACTION_PAY_HOURS = int(env("TRANSACTION_PAY_HOURS", "48"))
 TRANSACTION_DISPATCH_DAYS_MIN = 1
 TRANSACTION_DISPATCH_DAYS_MAX = 14
 # After delivery, the buyer has this long to inspect the item and either
@@ -271,13 +271,13 @@ if DEBUG and "//localhost" in SITE_URL:
 PASSWORD_RESET_TIMEOUT = 60 * 60
 
 # Emailed one-time codes (sign-up verification and every sign-in).
-OTP_CODE_TTL_SECONDS = 5 * 60          # a code works for 5 minutes…
-OTP_MAX_ATTEMPTS = 5                   # …and dies after 5 wrong guesses
-OTP_RESEND_COOLDOWN_SECONDS = 60       # wait this long before asking for another
-OTP_MAX_CODES_PER_HOUR = 6             # stops email-bombing an inbox
-OTP_LOCKOUT_FAILED_CODES = 3           # this many codes killed by wrong guesses…
-OTP_LOCKOUT_SECONDS = 15 * 60          # …within 15 minutes locks codes for 15 minutes
-OTP_PENDING_SECONDS = 15 * 60          # time to finish after the password / sign-up step
+OTP_CODE_TTL_SECONDS = 5 * 60
+OTP_MAX_ATTEMPTS = 5
+OTP_RESEND_COOLDOWN_SECONDS = 60
+OTP_MAX_CODES_PER_HOUR = 6
+OTP_LOCKOUT_FAILED_CODES = 3
+OTP_LOCKOUT_SECONDS = 15 * 60
+OTP_PENDING_SECONDS = 15 * 60
 
 # Development prints emails to the runserver console. Production sends via
 # the Gmail API (HTTPS; works where hosts block SMTP) with
